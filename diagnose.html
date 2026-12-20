@@ -2402,9 +2402,14 @@ void main() {
   var GREETING = 'xmas-greeting';
   var PHOTO_LIMIT = 24;
   var GREETING_LIMIT = 30;
-  var force = /[?&](?:fallback|light)=1(?:&|$)/.test(location.search || '');
+  var ua = navigator.userAgent || '';
+  var wantsWebgl = /[?&]webgl=1(?:&|$)/.test(location.search || '');
+  // 小米官方浏览器此前出现过 WebGL 初始化成功但画面不显示的问题，默认直接走轻量树。
+  // 想在这类浏览器里强制尝试原 WebGL 树，可加 ?webgl=1。
+  var force = /[?&](?:fallback|light)=1(?:&|$)/.test(location.search || '') ||
+    (!wantsWebgl && /MiuiBrowser|XiaoMi\/MiuiBrowser/i.test(ua));
 
-  // ?fallback=1 时主动让 WebGL2 拿不到上下文，走同一条降级路径，方便验证轻量树。
+  // 强制轻量模式时主动让 WebGL2 拿不到上下文，走同一条降级路径。
   if (force) {
     try {
       var originalGetContext = HTMLCanvasElement.prototype.getContext;
