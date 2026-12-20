@@ -802,6 +802,48 @@ html.xmas-popover-fallback .theme-panel[data-astro-cid-bwl4645o].xmas-popover-op
   }
 }
 
+/* ---------- Individual transform properties fallback (Chromium < 104) ---------- */
+@supports not (translate: 0) {
+  .star[data-astro-cid-6jukbrj4] {
+    transform: translate(-50%, -50%);
+  }
+  .stage[data-astro-cid-6jukbrj4][data-opening] .intro[data-astro-cid-6jukbrj4] {
+    transform: translate(-50%, -50%);
+  }
+  @media (min-width: 40.0625rem) {
+    .stage[data-astro-cid-6jukbrj4][data-opening] .intro[data-astro-cid-6jukbrj4] {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+  }
+  .tray[data-astro-cid-6jukbrj4] {
+    transform: translateX(-50%);
+  }
+  .cursor[data-astro-cid-6jukbrj4] {
+    transform: translate(-50%, -50%);
+  }
+  .stage[data-astro-cid-6jukbrj4][data-gesture=pinch] .cursor[data-astro-cid-6jukbrj4] {
+    transform: translate(-50%, -50%) scale(.45);
+  }
+  .toast[data-astro-cid-6jukbrj4] {
+    transform: translateY(.5rem);
+    transition-property: opacity, transform;
+  }
+  .stage[data-astro-cid-6jukbrj4][data-notice] .toast[data-astro-cid-6jukbrj4] {
+    transform: translateY(0);
+  }
+  @media (hover: hover) {
+    .pill[data-astro-cid-h63hbiql]:hover {
+      transform: translateY(-1px);
+    }
+  }
+}
+@supports not (scale: 1) {
+  .frame[data-astro-cid-6jukbrj4]:before,
+  .frame[data-astro-cid-6jukbrj4]:after {
+    display: none !important;
+  }
+}
+
 </style>
 <script id="xmas-compat-script">
 (function () {
