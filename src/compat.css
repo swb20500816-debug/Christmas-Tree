@@ -171,3 +171,20 @@ html.xmas-popover-fallback .theme-panel[data-astro-cid-bwl4645o].xmas-popover-op
     display: none !important;
   }
 }
+
+/* ---------- Small-screen layout: restore the page's own mobile positions ---------- */
+@media (max-width: 40rem) {
+  .intro[data-astro-cid-6jukbrj4] {
+    top: calc(4.5rem + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  .dock[data-astro-cid-6jukbrj4] {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .corner[data-astro-cid-6jukbrj4] {
+    top: calc(12.5rem + env(safe-area-inset-top, 0px));
+  }
+  .tray[data-astro-cid-6jukbrj4] {
+    bottom: calc(1rem + var(--dock) + .75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
