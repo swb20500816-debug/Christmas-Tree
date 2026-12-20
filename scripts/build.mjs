@@ -2,6 +2,7 @@
 // - offline.html：完整单文件，本地双击与「分享文件」都用它
 // - index.html：网页版，字体、手势资源与按需脚本拆进 assets/，文件名带内容哈希，长期缓存
 // - diagnose.html：网页版加诊断面板，用来排查内置浏览器的兼容问题
+// 三个页面都会在打开时先显示一封圣诞信（文案在 src/letter.json）。
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ const HIDE_SHARE = true;
 
 const read = (path) => readFileSync(path, 'utf8');
 const mb = (text) => `${(Buffer.byteLength(text) / 1024 / 1024).toFixed(2)} MB`;
+const escapeHtml = (text) => text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const inlineSafe = (code, name) => {
   if (/<\/script|<!--/i.test(code)) throw new Error(`${name} 里不能出现 </script 或 <!--`);
   return code;
@@ -49,6 +51,47 @@ function hideShare(html) {
   const removed = html.replace(/<button[^>]*data-action="share"[^>]*>[^<]*<\/button>/, '');
   if (removed === html) throw new Error('page.html 里没找到分享链接按钮');
   return removed.replace(/<!-- 不常用的操作：[^>]*-->/, '<!-- 不常用的操作：分享文件、主题、祝福语、全屏、隐藏界面 -->');
+}
+
+/** 把 src/letter.json 的文案填进 src/envelope.html，返回打开时显示的信封结构。 */
+function renderEnvelope() {
+  const letter = JSON.parse(read(src('letter.json')));
+  const text = (value, key) => {
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`letter.json 的 ${key} 需要是非空字符串`);
+    return escapeHtml(value);
+  };
+  const paragraphs = (Array.isArray(letter.paragraphs) ? letter.paragraphs : [])
+    .map((paragraph) => `<p>${text(paragraph, 'paragraphs')}</p>`)
+    .join('');
+  if (!paragraphs) throw new Error('letter.json 的 paragraphs 至少需要一段');
+  const values = {
+    eyebrow: text(letter.eyebrow, 'eyebrow'),
+    kicker: text(letter.kicker, 'kicker'),
+    title: text(letter.title, 'title'),
+    salutation: text(letter.salutation, 'salutation'),
+    paragraphs,
+    signature: text(letter.signature, 'signature'),
+    date: text(letter.date, 'date'),
+    hint: text(letter.hint, 'hint'),
+    enter: text(letter.enter, 'enter'),
+    skip: text(letter.skip, 'skip'),
+  };
+  return read(src('envelope.html')).replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    if (!(key in values)) throw new Error(`envelope.html 里有未知占位符 {{${key}}}`);
+    return values[key];
+  });
+}
+
+/** 在页面里注入信封样式、结构与交互脚本。只改内存中的页面，不回写 src/page.html。 */
+function withEnvelope(html) {
+  const style = read(src('envelope.css'));
+  if (/<\/style/i.test(style)) throw new Error('envelope.css 里不能出现 </style');
+  const script = inlineSafe(read(src('envelope.js')), 'envelope.js');
+  const markup = renderEnvelope();
+  html = replaceOnce(html, /<\/head>/i, () => `<style id="xmas-envelope-style">\n${style}\n</style>\n</head>`, '信封样式插入点');
+  html = replaceOnce(html, /<body>/, () => `<body>\n${markup}`, '信封结构插入点');
+  html = replaceOnce(html, /<\/body>/, () => `<script id="xmas-envelope-script">\n${script}\n</script>\n</body>`, '信封脚本插入点');
+  return html;
 }
 
 /** 写进 assets/，返回站内地址。同样的内容得到同样的文件名 */
@@ -103,7 +146,7 @@ function split(html) {
 // 输出页面再按 HIDE_SHARE 决定是否对静态站隐藏分享链接。
 const source = withRuntime(read(src('page.html')));
 writeFileSync(src('page.html'), source);
-const page = HIDE_SHARE ? hideShare(source) : source;
+const page = withEnvelope(HIDE_SHARE ? hideShare(source) : source);
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(ASSETS, { recursive: true });

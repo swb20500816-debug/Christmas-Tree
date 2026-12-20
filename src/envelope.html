@@ -1,0 +1,45 @@
+<section class="xmas-envelope" id="xmas-envelope" data-state="closed" role="dialog" aria-modal="true" aria-label="一封圣诞信">
+  <div class="xmas-envelope__stage" data-envelope-stage>
+    <p class="xmas-envelope__eyebrow"><span class="xmas-envelope__spark" aria-hidden="true">&#10022;</span><span>{{eyebrow}}</span><span class="xmas-envelope__spark" aria-hidden="true">&#10022;</span></p>
+    <button type="button" class="xmas-envelope__mail" data-envelope-open aria-label="拆开这封圣诞信">
+      <span class="xmas-envelope__glow" aria-hidden="true"></span>
+      <span class="xmas-envelope__shadow" aria-hidden="true"></span>
+      <span class="xmas-envelope__peek" aria-hidden="true">
+        <span class="xmas-envelope__peek-title">{{title}}</span>
+        <span class="xmas-envelope__peek-rule"></span>
+        <span class="xmas-envelope__peek-rule xmas-envelope__peek-rule--short"></span>
+      </span>
+      <span class="xmas-envelope__front" aria-hidden="true">
+        <span class="xmas-envelope__fold xmas-envelope__fold--left"></span>
+        <span class="xmas-envelope__fold xmas-envelope__fold--right"></span>
+        <span class="xmas-envelope__fold xmas-envelope__fold--bottom"></span>
+        <span class="xmas-envelope__mark">MERRY CHRISTMAS</span>
+      </span>
+      <span class="xmas-envelope__flap" aria-hidden="true"></span>
+      <span class="xmas-envelope__seal" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+          <path d="M12 2.5c.7 5 4.5 8.8 9.5 9.5-5 .7-8.8 4.5-9.5 9.5-.7-5-4.5-8.8-9.5-9.5 5-.7 8.8-4.5 9.5-9.5Z"/>
+          <circle cx="12" cy="12" r="1.05" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+    </button>
+    <p class="xmas-envelope__hint">{{hint}}</p>
+    <button type="button" class="xmas-envelope__skip" data-envelope-skip>{{skip}}</button>
+  </div>
+
+  <div class="xmas-envelope__reading" data-envelope-reading hidden>
+    <article class="xmas-envelope__paper" data-envelope-paper tabindex="-1" aria-labelledby="xmas-envelope-title">
+      <button type="button" class="xmas-envelope__close" data-envelope-close aria-label="收起信">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+      <p class="xmas-envelope__paper-kicker">{{kicker}}</p>
+      <h2 class="xmas-envelope__paper-title" id="xmas-envelope-title">{{title}}</h2>
+      <p class="xmas-envelope__salute">{{salutation}}</p>
+      <div class="xmas-envelope__letter-body">{{paragraphs}}</div>
+      <p class="xmas-envelope__signature"><span class="xmas-envelope__sign-name">{{signature}}</span><span class="xmas-envelope__sign-date">{{date}}</span></p>
+      <div class="xmas-envelope__actions">
+        <button type="button" class="xmas-envelope__enter" data-envelope-enter>{{enter}}</button>
+      </div>
+    </article>
+  </div>
+</section>

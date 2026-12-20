@@ -4,7 +4,13 @@
 
 **在线地址：** https://swb20500816-debug.github.io/Christmas-Tree/
 
-本项目基于 [Octy-10/xmas](https://github.com/Octy-10/xmas)（MIT）部署：打开站点是一棵会发光的粒子圣诞树，点工具栏的「上传」挂上照片/视频，点「更多」→「祝福语」写祝福语，点「分享文件」可导出一份内嵌照片与祝福的离线单文件 HTML。上游限制：祝福语最多 30 字，照片说明最多 20 字。
+本项目基于 [Octy-10/xmas](https://github.com/Octy-10/xmas)（MIT）部署：打开站点先看到一封圣诞信，拆开信封会展开一段祝福语；随后是一棵会发光的粒子圣诞树，点工具栏的「上传」挂上照片/视频，点「更多」→「祝福语」写祝福语，点「分享文件」可导出一份内嵌照片与祝福的离线单文件 HTML。上游限制：祝福语最多 30 字，照片说明最多 20 字。
+
+## 打开时的圣诞信
+
+- 每次打开站点（包括导出后的离线分享文件）都会先显示信封，点击信封后翻盖、抽出信纸并展示完整的一段话；也可以点「直接看圣诞树」或按 Esc 跳过，阅读时按 Esc 或点信纸外可收起。
+- 信封文案集中在 `src/letter.json`：`eyebrow`（信封上方小字）、`kicker`（信纸顶部小字）、`title`（标题）、`salutation`（称呼）、`paragraphs`（正文段落数组）、`signature`（署名）、`date`（日期）、`hint`（信封下方提示）、`enter`（去看圣诞树的按钮）、`skip`（跳过按钮）。改完运行 `node scripts/build.mjs` 重新构建即可。
+- 信封样式与交互在 `src/envelope.css`、`src/envelope.js`、`src/envelope.html`；构建脚本 `scripts/build.mjs` 的 `withEnvelope()` 会把它们注入三个输出页面，不会改写 `src/page.html`。
 
 ## GitHub Pages 部署说明
 
@@ -54,6 +60,8 @@ NFC 标签里只能写网址，而 GitHub Pages 是纯静态托管，不能把�
 
 - `src/page.html`：页面源头，样式、脚本、字体、手势模型全部内联成一个文件，本身就能离线双击打开
 - `src/runtime.js`：分享文件、分享链接、按链接或内嵌数据读取礼物，构建时内联进页面
+- `src/letter.json`：打开站点时那封圣诞信的文案（改完重新构建生效）
+- `src/envelope.html`、`src/envelope.css`、`src/envelope.js`：圣诞信封的结构、样式与翻盖/读信交互
 - `src/diagnose.js`：诊断面板，打开 10 秒后在顶部显示浏览器内核、特性支持与报错，用来排查微信等内置浏览器的兼容问题
 - `src/_headers`：`assets/` 下的文件名带内容哈希，缓存一年
 - `scripts/build.mjs`：由 `src/page.html` 生成 `public/`（不进 git）
