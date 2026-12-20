@@ -12,6 +12,15 @@
 - 信封文案集中在 `src/letter.json`：`eyebrow`（信封上方小字）、`kicker`（信纸顶部小字）、`title`（标题）、`salutation`（称呼）、`paragraphs`（正文段落数组）、`signature`（署名）、`date`（日期）、`hint`（信封下方提示）、`enter`（去看圣诞树的按钮）、`skip`（跳过按钮）。改完运行 `node scripts/build.mjs` 重新构建即可。
 - 信封样式与交互在 `src/envelope.css`、`src/envelope.js`、`src/envelope.html`；构建脚本 `scripts/build.mjs` 的 `withEnvelope()` 会把它们注入三个输出页面，不会改写 `src/page.html`。
 
+## 浏览器适配（小米 / vivo 优先）
+
+- 目标内核：小米官方浏览器（Chromium 122/135）、vivo 浏览器（Chromium 114/115）；同时尽量兼容 vivo 兼容模式（Chromium 96）与旧版 Chromium 87。更老的内核没有完整转译，会显示升级浏览器或换 Chrome 的提示。
+- 构建时做了旧内核兼容转换：移除 `import map` 并把模块资源地址直接写进脚本（模块脚本门槛从 Chromium 89 降到约 85/87，实际代码仍含 `??=` 等 Chrome 85+ 语法）；展开 `@layer`；把 `width <= …` 这类范围媒体查询转成 `max-width` / `min-width`。
+- `src/compat.js` + `src/compat.css` 在浏览器不支持原生 Popover、`color-mix()`、`.at()` 时提供回退（菜单定位、主题面板、面板打开状态、颜色降级）；缺少 ES Module、可选链/空值合并或 WebGL2 时，页面会显示明确的不支持提示。原生支持 Popover 的浏览器不会启用回退。
+- 信封适配了 `viewport-fit=cover` 与安全区、`-webkit-clip-path` / `backface-visibility`、触控 44px 点击目标、键盘 Tab 焦点循环，以及 Android 返回键（在浏览器支持 History API 时，返回键先收起信封而不是离开页面）。
+- `diagnose.html` 会在 10 秒后显示诊断面板，列出浏览器标识、ES Module、现代 JS 语法、WebGL2、popover 原生/回退、color-mix、inert 等状态，方便在真机上排查。
+- 说明：当前环境无法在真实小米 / vivo 手机上逐台测试；兼容性按上述内核版本和 Chromium 语法特性实现，并经过 Chromium/Edge 与 Node 模拟测试。更老的 MIUI Browser 10（Chromium 60/70）不在完整支持范围内。
+
 ## GitHub Pages 部署说明
 
 - 本仓库 `gh-pages` 分支存放构建产物，由 GitHub Pages 提供静态访问；`main` 分支存放源码。
@@ -62,7 +71,8 @@ NFC 标签里只能写网址，而 GitHub Pages 是纯静态托管，不能把�
 - `src/runtime.js`：分享文件、分享链接、按链接或内嵌数据读取礼物，构建时内联进页面
 - `src/letter.json`：打开站点时那封圣诞信的文案（改完重新构建生效）
 - `src/envelope.html`、`src/envelope.css`、`src/envelope.js`：圣诞信封的结构、样式与翻盖/读信交互
-- `src/diagnose.js`：诊断面板，打开 10 秒后在顶部显示浏览器内核、特性支持与报错，用来排查微信等内置浏览器的兼容问题
+- `src/compat.js`、`src/compat.css`：小米 / vivo 等旧内核浏览器的 Popover、CSS 与语法回退
+- `src/diagnose.js`：诊断面板，打开 10 秒后在顶部显示浏览器标识、特性支持与报错，用来排查内置浏览器的兼容问题
 - `src/_headers`：`assets/` 下的文件名带内容哈希，缓存一年
 - `scripts/build.mjs`：由 `src/page.html` 生成 `public/`（不进 git）
   - `index.html`：网页版，首屏约 0.2 MB。字体按字分片下载，手势的 wasm 与模型（约 8 MB）点开手势时才下载

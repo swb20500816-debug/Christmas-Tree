@@ -1,0 +1,131 @@
+/* Browser compatibility layer for Xiaomi / vivo built-in browsers and older Chromium. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color-scheme: dark;
+}
+
+/* Keep the page layout steady when MIUI / vivo browsers change the viewport with the address bar. */
+.xmas-envelope,
+.xmas-envelope__stage,
+.xmas-envelope__reading {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.xmas-envelope button,
+.xmas-envelope a,
+xmas-tree button,
+xmas-tree .preset,
+xmas-tree .peek {
+  touch-action: manipulation;
+}
+
+.xmas-envelope__paper {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---------- Popover API fallback (Chromium < 114) ---------- */
+html.xmas-popover-fallback [popover] {
+  position: fixed;
+  z-index: 60;
+}
+html.xmas-popover-fallback [popover]:not(.xmas-popover-open) {
+  display: none !important;
+}
+html.xmas-popover-fallback .menu[data-astro-cid-bwl4645o] {
+  position: fixed;
+  z-index: 60;
+}
+html.xmas-popover-fallback .menu[data-astro-cid-bwl4645o].xmas-popover-open {
+  display: grid;
+  gap: .4rem;
+}
+html.xmas-popover-fallback .theme-panel[data-astro-cid-bwl4645o].xmas-popover-open {
+  inset: auto 0 var(--edge);
+  align-items: center;
+  gap: .75rem;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gutter));
+  margin-inline: auto;
+  padding: .5rem .75rem;
+  display: flex;
+  z-index: 70;
+}
+@media (max-width: 700px) {
+  html.xmas-popover-fallback .theme-panel[data-astro-cid-bwl4645o].xmas-popover-open {
+    flex-direction: column;
+    align-items: stretch;
+    width: calc(100vw - 2 * var(--gutter));
+  }
+}
+
+/* ---------- color-mix() fallback (Chromium < 111) ---------- */
+@supports not (color: color-mix(in srgb, #fff 50%, transparent)) {
+  .stage[data-astro-cid-6jukbrj4] {
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(ellipse 68% 52% at 28% 24%, var(--sky-a, #2070f81f), transparent 72%),
+      radial-gradient(ellipse 68% 52% at 74% 34%, var(--sky-b, #e040981a), transparent 72%),
+      radial-gradient(ellipse 42% 52% at 50% 56%, rgba(223, 192, 136, .08), transparent 68%);
+  }
+  .star[data-astro-cid-6jukbrj4] {
+    --ray: rgba(223, 192, 136, .45);
+  }
+  .frame[data-astro-cid-6jukbrj4] {
+    background: linear-gradient(to top, rgba(4, 4, 11, .68), transparent 34%);
+  }
+  .frame[data-astro-cid-t3cbkqji] {
+    background: rgba(246, 239, 228, .06);
+  }
+  .line[data-astro-cid-jwurbz7j] {
+    filter: drop-shadow(0 2px 18px rgba(223, 192, 136, .24));
+  }
+  .greeting[data-astro-cid-6jukbrj4] {
+    text-shadow: 0 2px 18px rgba(223, 192, 136, .3);
+  }
+  .preset[data-astro-cid-bwl4645o][aria-pressed=true] {
+    border-color: rgba(223, 192, 136, .7);
+  }
+}
+
+/* ---------- Safe areas for notched / gesture-bar devices ---------- */
+@supports (padding-top: env(safe-area-inset-top)) {
+  .top[data-astro-cid-6jukbrj4] {
+    padding-top: calc(1.25rem + env(safe-area-inset-top));
+    padding-left: calc(var(--gutter) + env(safe-area-inset-left));
+    padding-right: calc(var(--gutter) + env(safe-area-inset-right));
+  }
+  .intro[data-astro-cid-6jukbrj4] {
+    left: calc(var(--gutter) + env(safe-area-inset-left));
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  }
+  .dock[data-astro-cid-6jukbrj4] {
+    right: calc(var(--gutter) + env(safe-area-inset-right));
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  }
+  .corner[data-astro-cid-6jukbrj4] {
+    top: calc(5.5rem + env(safe-area-inset-top));
+    right: calc(var(--gutter) + env(safe-area-inset-right));
+  }
+  .menu[data-astro-cid-bwl4645o] {
+    right: calc(var(--gutter) + env(safe-area-inset-right));
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom) + var(--dock) + .75rem);
+  }
+  .tray[data-astro-cid-6jukbrj4] {
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+  }
+  .theme-panel[data-astro-cid-bwl4645o].xmas-popover-open {
+    bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 2 * var(--gutter) - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+@supports selector(:popover-open) {
+  @supports (padding-top: env(safe-area-inset-top)) {
+    .theme-panel[data-astro-cid-bwl4645o]:popover-open {
+      bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+      max-width: calc(100vw - 2 * var(--gutter) - env(safe-area-inset-left) - env(safe-area-inset-right));
+    }
+  }
+}

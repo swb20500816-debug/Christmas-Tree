@@ -8,6 +8,10 @@
   --xmas-env-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
   --xmas-env-script: "Long Cang", "Ma Shan Zheng", "Songti SC", "STKaiti", "KaiTi", cursive;
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   z-index: 9999;
   display: block;
@@ -21,6 +25,11 @@
     radial-gradient(80% 62% at 50% 38%, rgba(108, 56, 38, .3) 0%, rgba(46, 26, 19, .1) 48%, transparent 72%),
     radial-gradient(110% 110% at 50% 50%, #18100d 0%, #0b0807 54%, #030303 100%);
   transition: opacity .45s ease, visibility .45s ease;
+}
+.xmas-envelope button {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .xmas-envelope[hidden],
 .xmas-envelope [hidden] {
@@ -226,18 +235,21 @@
   pointer-events: none;
 }
 .xmas-envelope__fold--left {
+  -webkit-clip-path: polygon(0 0, 56% 50%, 0 100%);
   clip-path: polygon(0 0, 56% 50%, 0 100%);
   background:
     linear-gradient(115deg, rgba(255, 255, 255, .32), transparent 34%),
     linear-gradient(120deg, #ecd9bc 0%, #e4cdaa 100%);
 }
 .xmas-envelope__fold--right {
+  -webkit-clip-path: polygon(100% 0, 44% 50%, 100% 100%);
   clip-path: polygon(100% 0, 44% 50%, 100% 100%);
   background:
     linear-gradient(245deg, rgba(255, 255, 255, .28), transparent 34%),
     linear-gradient(240deg, #ead4b4 0%, #dec49d 100%);
 }
 .xmas-envelope__fold--bottom {
+  -webkit-clip-path: polygon(0 100%, 50% 34%, 100% 100%);
   clip-path: polygon(0 100%, 50% 34%, 100% 100%);
   background: linear-gradient(180deg, #f7ebd7 0%, #eedcc0 48%, #e5cda9 100%);
   filter: drop-shadow(0 -3px 4px rgba(100, 66, 32, .12));
@@ -265,7 +277,10 @@
   top: 0;
   height: 61%;
   z-index: 6;
+  -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
   transform-origin: 50% 0;
   transform: rotateX(0deg);
   background:
@@ -414,6 +429,12 @@
 .xmas-envelope-locked,
 .xmas-envelope-locked body {
   overflow: hidden !important;
+}
+.xmas-envelope-locked xmas-tree {
+  pointer-events: none !important;
+}
+.xmas-envelope [data-xmas-inert] {
+  pointer-events: none !important;
 }
 .xmas-envelope__paper::before {
   content: "";
@@ -604,6 +625,18 @@
   }
   .xmas-envelope__paper {
     padding-top: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .xmas-envelope__skip {
+    min-height: 44px;
+    padding: .75rem 1.25rem;
+  }
+  .xmas-envelope__close {
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

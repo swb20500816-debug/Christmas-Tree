@@ -99,6 +99,121 @@ function withEnvelope(html) {
   return html;
 }
 
+/** 旧版 Chromium（vivo 兼容模式等）不认 @layer 与 range media query，构建时转成普通写法。 */
+function flattenLayers(css, label) {
+  let out = '';
+  let i = 0;
+  let count = 0;
+  while (i < css.length) {
+    const idx = css.indexOf('@layer', i);
+    if (idx < 0) {
+      out += css.slice(i);
+      break;
+    }
+    const prev = css[idx - 1];
+    const match = /^@layer\s+[\w-]+\s*\{/.exec(css.slice(idx));
+    if (!match || (prev && /[\w-]/.test(prev))) {
+      out += css.slice(i, idx + 6);
+      i = idx + 6;
+      continue;
+    }
+    out += css.slice(i, idx);
+    let j = idx + match[0].length;
+    let depth = 1;
+    while (j < css.length && depth > 0) {
+      const ch = css[j];
+      if (ch === '{') depth += 1;
+      else if (ch === '}') depth -= 1;
+      j += 1;
+    }
+    if (depth !== 0) throw new Error(`${label} 的 @layer 花括号不匹配`);
+    out += flattenLayers(css.slice(idx + match[0].length, j - 1), label).css;
+    i = j;
+    count += 1;
+  }
+  return { css: out, count };
+}
+
+function stepLength(value, direction) {
+  const match = /^(-?\d*\.?\d+)(rem|em|px)$/.exec(value);
+  if (!match) throw new Error(`不认识的媒体查询断点 ${value}`);
+  const step = match[2] === 'px' ? 1 : 0.0625;
+  const next = Number(match[1]) + (direction === 'add' ? step : -step);
+  return `${Number(next.toFixed(4))}${match[2]}`;
+}
+
+function convertMediaRanges(css) {
+  return css
+    .replace(/\(\s*(width|height)\s*<=\s*([0-9.]+(?:rem|em|px))\s*\)/g, '(max-$1: $2)')
+    .replace(/\(\s*(width|height)\s*>=\s*([0-9.]+(?:rem|em|px))\s*\)/g, '(min-$1: $2)')
+    .replace(/\(\s*(width|height)\s*>\s*([0-9.]+(?:rem|em|px))\s*\)/g, (_, dim, value) => `(min-${dim}: ${stepLength(value, 'add')})`)
+    .replace(/\(\s*(width|height)\s*<\s*([0-9.]+(?:rem|em|px))\s*\)/g, (_, dim, value) => `(max-${dim}: ${stepLength(value, 'sub')})`);
+}
+
+/** 把旧浏览器不认识的 CSS 写法（@layer、范围媒体查询）在构建产物里展开。 */
+function modernizeCss(html) {
+  let layers = 0;
+  html = html.replace(/(<style\b[^>]*>)([\s\S]*?)(<\/style>)/gi, (full, open, css, close) => {
+    const flat = flattenLayers(css, '页面样式');
+    layers += flat.count;
+    const converted = convertMediaRanges(flat.css, '页面样式');
+    if (/(width|height)\s*[<>]=?\s*[0-9]/.test(converted)) throw new Error('页面样式里还有没转换的范围媒体查询');
+    return open + converted + close;
+  });
+  if (layers !== 4) throw new Error(`页面样式中的 @layer 应该压平 4 个，实际 ${layers}`);
+  return html;
+}
+
+/** 注入小米 / vivo 内置浏览器需要用到的兼容脚本、样式与移动端 viewport 设置。 */
+function withCompat(html) {
+  const compatCss = read(src('compat.css'));
+  if (/<\/style/i.test(compatCss)) throw new Error('compat.css 里不能出现 </style');
+  const compatJs = inlineSafe(read(src('compat.js')), 'compat.js');
+
+  const viewport = /<meta name="viewport" content="width=device-width, initial-scale=1(?:, viewport-fit=cover)?">/;
+  if (!viewport.test(html)) throw new Error('页面里没找到 viewport meta');
+  html = html.replace(viewport, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">');
+  html = replaceOnce(
+    html,
+    /<meta charset="utf-8">/,
+    () => '<meta charset="utf-8"><meta name="color-scheme" content="dark"><meta name="format-detection" content="telephone=no">',
+    'charset 插入点',
+  );
+  html = replaceOnce(
+    html,
+    /<\/head>/i,
+    () => `<style id="xmas-compat-style">\n${compatCss}\n</style>\n<script id="xmas-compat-script">\n${compatJs}\n</script>\n</head>`,
+    '兼容脚本插入点',
+  );
+  return html;
+}
+
+/** 把模块脚本里的裸模块名换成最终资源地址，去掉旧浏览器不支持的 import map。 */
+function rewriteModuleImports(html, imports) {
+  let modules = 0;
+  html = html.replace(/(<script type="module">)([\s\S]*?)(<\/script>)/g, (full, open, code, close) => {
+    modules += 1;
+    for (const [specifier, url] of Object.entries(imports)) {
+      if (code.includes(specifier)) code = code.split(specifier).join(url);
+    }
+    return open + code + close;
+  });
+  if (modules !== 2) throw new Error(`模块脚本应该有 2 个，实际 ${modules} 个`);
+  for (const specifier of Object.keys(imports)) {
+    if (html.includes(specifier)) throw new Error(`还有没改写的模块标识符：${specifier}`);
+  }
+  return html;
+}
+
+/** 单文件版没有 assets/，把 import map 的 data URL 直接写进模块脚本。 */
+function inlineImportMap(html) {
+  const match = /<script type="importmap">([^<]*)<\/script>/.exec(html);
+  if (!match) throw new Error('单文件里没找到 import map');
+  const map = JSON.parse(match[1]);
+  html = html.replace(match[0], '');
+  return rewriteModuleImports(html, map.imports);
+}
+
 /** 写进 assets/，返回站内地址。同样的内容得到同样的文件名 */
 function emit(name, extension, bytes) {
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 10);
@@ -128,20 +243,24 @@ function split(html) {
   // 字体：Long Cang 按字分片，拆开后只下载用到的分片
   html = html.replace(/url\(data:font\/(woff2|woff);base64,([A-Za-z0-9+/=]+)\)/g, (_, format, data) => `url(${emit('font', `.${format}`, Buffer.from(data, 'base64'))})`);
 
-  // 脚本分块：import map 从 data URL 改指向文件，手势分块只在开启手势时下载
+  // 脚本分块：import map 从 data URL 改指向文件，随后把模块脚本里的裸模块名直接写成资源地址。
+  // 去掉 import map 后，Chromium 80+ 的模块脚本就能加载（import map 需要 Chromium 89+）。
+  let imports = null;
   html = replaceOnce(
     html,
     /<script type="importmap">([^<]*)<\/script>/,
     (_, json) => {
       const map = JSON.parse(json);
+      imports = {};
       for (const [name, url] of Object.entries(map.imports)) {
         const code = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
-        map.imports[name] = emit(name.replace('@xmas/', '').split('.')[0], '.js', code);
+        imports[name] = emit(name.replace('@xmas/', '').split('.')[0], '.js', code);
       }
-      return `<script type="importmap">${JSON.stringify(map)}</script>`;
+      return '';
     },
     'import map',
   );
+  html = rewriteModuleImports(html, imports);
 
   if (/data:font\/|id="xmas-asset-|data:text\/javascript/.test(html)) throw new Error('网页版里还有没拆出去的大件');
   return html;
@@ -151,19 +270,20 @@ function split(html) {
 // 输出页面再按 HIDE_SHARE 决定是否对静态站隐藏分享链接。
 const source = withRuntime(read(src('page.html')));
 writeFileSync(src('page.html'), source);
-const page = withEnvelope(HIDE_SHARE ? hideShare(source) : source);
+const page = withCompat(modernizeCss(withEnvelope(HIDE_SHARE ? hideShare(source) : source)));
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(ASSETS, { recursive: true });
 // GitHub Pages 默认会走 Jekyll；保留 .nojekyll，确保带下划线等特殊命名的文件不被忽略。
 writeFileSync(join(OUT, '.nojekyll'), '\n');
 
+const offline = inlineImportMap(page);
 const site = split(page);
 const diagnose = replaceOnce(site, '<meta charset="utf-8">', () => `<meta charset="utf-8"><script>${inlineSafe(read(src('diagnose.js')), 'diagnose.js')}</script>`, '诊断脚本插入点');
 
-writeFileSync(join(OUT, 'offline.html'), page);
+writeFileSync(join(OUT, 'offline.html'), offline);
 writeFileSync(join(OUT, 'index.html'), site);
 writeFileSync(join(OUT, 'diagnose.html'), diagnose);
 copyFileSync(src('_headers'), join(OUT, '_headers'));
 
-console.log(`offline.html ${mb(page)}，index.html ${mb(site)}，diagnose.html ${mb(diagnose)}`);
+console.log(`offline.html ${mb(offline)}，index.html ${mb(site)}，diagnose.html ${mb(diagnose)}`);

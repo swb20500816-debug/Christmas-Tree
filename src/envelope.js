@@ -15,6 +15,7 @@
   var state = 'closed';
   var timers = [];
   var lockClass = 'xmas-envelope-locked';
+  var pushed = false;
 
   function prefersReduced() {
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -25,9 +26,15 @@
   function setTreeBlocked(blocked) {
     var tree = getTree();
     if (!tree) return;
-    if ('inert' in tree) tree.inert = blocked;
+    setInert(tree, blocked);
     if (blocked) tree.setAttribute('aria-hidden', 'true');
     else if (tree.getAttribute('aria-hidden') === 'true') tree.removeAttribute('aria-hidden');
+  }
+  function setInert(element, value) {
+    if (!element) return;
+    if ('inert' in element) element.inert = value;
+    if (value) element.setAttribute('data-xmas-inert', '');
+    else if (element.getAttribute('data-xmas-inert') !== null) element.removeAttribute('data-xmas-inert');
   }
   function later(ms, fn) {
     var id = window.setTimeout(fn, ms);
@@ -37,6 +44,22 @@
   function clearTimers() {
     for (var i = 0; i < timers.length; i += 1) window.clearTimeout(timers[i]);
     timers = [];
+  }
+  function pushHistory() {
+    if (pushed) return;
+    try {
+      if (window.history && typeof window.history.pushState === 'function') {
+        window.history.pushState({ xmasEnvelope: true }, '');
+        pushed = true;
+      }
+    } catch (ignored) {}
+  }
+  function popHistory() {
+    if (!pushed) return;
+    pushed = false;
+    try {
+      if (window.history && typeof window.history.back === 'function') window.history.back();
+    } catch (ignored) {}
   }
   function focusQuietly(element) {
     if (!element) return;
@@ -51,7 +74,7 @@
     if (state !== 'opening') return;
     state = 'reading';
     root.dataset.state = 'reading';
-    if (stage && 'inert' in stage) stage.inert = true;
+    setInert(stage, true);
     reading.hidden = false;
     window.requestAnimationFrame(function () {
       if (state !== 'reading') return;
@@ -65,6 +88,7 @@
     state = 'opening';
     root.classList.add('is-open');
     setTreeBlocked(true);
+    pushHistory();
     later(prefersReduced() ? 40 : 880, showReading);
   }
 
@@ -77,13 +101,14 @@
     root.hidden = true;
     root.dataset.state = 'closed';
     root.classList.remove('is-open', 'is-leaving');
-    if (stage && 'inert' in stage) stage.inert = false;
-    if (reading && 'inert' in reading) reading.inert = false;
+    setInert(stage, false);
+    setInert(reading, false);
     document.documentElement.classList.remove(lockClass);
     state = 'closed';
+    pushed = false;
   }
 
-  function closeEnvelope() {
+  function closeEnvelope(skipHistory) {
     if (state === 'closing') return;
     if (root.hidden) return;
     clearTimers();
@@ -91,28 +116,78 @@
     root.dataset.state = 'closing';
     root.classList.add('is-leaving');
     reading.classList.remove('is-shown');
-    if (stage && 'inert' in stage) stage.inert = true;
-    if ('inert' in reading) reading.inert = true;
+    setInert(stage, true);
+    setInert(reading, true);
     setTreeBlocked(false);
+    if (!skipHistory) popHistory();
     later(prefersReduced() ? 30 : 520, finishClose);
   }
 
+  function onPopState() {
+    if (state === 'opening' || state === 'reading') {
+      pushed = false;
+      closeEnvelope(true);
+    }
+  }
+  function keepFocusInside(event) {
+    if (state === 'closing' || root.hidden) return;
+    var target = event.target;
+    if (target && root.contains(target)) return;
+    if (event.stopPropagation) event.stopPropagation();
+    if (state === 'reading') focusQuietly(paper || closeButton || enterButton);
+    else focusQuietly(openButton);
+  }
+  function onKeyDown(event) {
+    if (event.key === 'Escape' && (state === 'reading' || state === 'opening')) {
+      event.preventDefault();
+      closeEnvelope();
+      return;
+    }
+    if (event.key !== 'Tab' || state !== 'reading') return;
+    var focusables = [];
+    try {
+      if (typeof reading.querySelectorAll === 'function') {
+        var nodes = reading.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        for (var i = 0; i < nodes.length; i += 1) {
+          var el = nodes[i];
+          if (el.disabled || el.tabIndex === -1 || el.hidden) continue;
+          if (typeof el.getClientRects === 'function' && !el.getClientRects().length) continue;
+          focusables.push(el);
+        }
+      }
+    } catch (ignored) {}
+    if (!focusables.length) {
+      event.preventDefault();
+      focusQuietly(paper);
+      return;
+    }
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    var active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === paper || !reading.contains(active)) {
+        event.preventDefault();
+        focusQuietly(last);
+      }
+    } else if (active === last || !reading.contains(active)) {
+      event.preventDefault();
+      focusQuietly(first);
+    }
+  }
+
   openButton.addEventListener('click', openEnvelope);
-  skipButton.addEventListener('click', closeEnvelope);
-  closeButton.addEventListener('click', closeEnvelope);
-  enterButton.addEventListener('click', closeEnvelope);
+  skipButton.addEventListener('click', function () { closeEnvelope(); });
+  closeButton.addEventListener('click', function () { closeEnvelope(); });
+  enterButton.addEventListener('click', function () { closeEnvelope(); });
   reading.addEventListener('click', function (event) {
     if (event.target === reading && state === 'reading') closeEnvelope();
   });
   root.addEventListener('click', function (event) {
     if (event.target === root && state === 'reading') closeEnvelope();
   });
-  document.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape' && (state === 'reading' || state === 'opening')) {
-      event.preventDefault();
-      closeEnvelope();
-    }
-  });
+  document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('focusin', keepFocusInside, true);
+  if (window.addEventListener) window.addEventListener('popstate', onPopState);
 
   document.documentElement.classList.add(lockClass);
   setTreeBlocked(true);

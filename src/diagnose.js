@@ -11,15 +11,23 @@
   setTimeout(() => {
     const tree = document.querySelector('xmas-tree');
     const gl = safe(() => document.createElement('canvas').getContext('webgl2'));
+    const root = document.documentElement;
+    const browser = safe(() => {
+      const c = root.classList;
+      return c.contains('xmas-browser-mi') ? '小米浏览器' : c.contains('xmas-browser-vivo') ? 'vivo 浏览器' : '其他浏览器';
+    }) || '未知';
     const rows = [
       ['UA', navigator.userAgent],
+      ['浏览器标识', browser],
       ['屏幕', innerWidth + '×' + innerHeight + ' @' + devicePixelRatio],
-      ['import map', yes(safe(() => HTMLScriptElement.supports && HTMLScriptElement.supports('importmap')))],
+      ['ES Module', yes(safe(() => 'noModule' in document.createElement('script')))],
+      ['现代 JS 语法', yes(safe(() => { new Function('var a = {}; return a?.b ?? 1;')(); return true; }))],
       ['WebGL2', yes(gl)],
       ['WebGL2 纹理上限', gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : '-'],
-      ['popover', yes('popover' in HTMLElement.prototype)],
-      ['CSS 范围断点', yes(safe(() => matchMedia('(width >= 1px)').matches))],
-      ['CSS @layer', yes(safe(() => typeof CSSLayerBlockRule !== 'undefined'))],
+      ['popover 原生', yes(safe(() => 'popover' in HTMLElement.prototype && typeof HTMLElement.prototype.showPopover === 'function'))],
+      ['popover 回退', root.classList.contains('xmas-popover-fallback') ? '已启用' : '未启用'],
+      ['color-mix()', yes(safe(() => window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, #fff 50%, transparent)')))],
+      ['inert', yes(safe(() => 'inert' in HTMLElement.prototype))],
       ['IndexedDB', yes(safe(() => indexedDB))],
       ['自定义元素已启动', yes(safe(() => customElements.get('xmas-tree')))],
       ['渲染分辨率', safe(() => { const c = document.querySelector('[data-tree-canvas]'); const r = c.getBoundingClientRect(); return c.width + '×' + c.height + '，屏幕像素的 ' + Math.round(c.width / (r.width * devicePixelRatio) * 100) + '%'; }) || '-'],
