@@ -188,6 +188,25 @@ function withCompat(html) {
   return html;
 }
 
+/** 注入轻量圣诞树回退：WebGL2 不可用或迟迟未就绪时由它接管，样式与脚本都只改输出页面。 */
+function withFallback(html) {
+  const fallbackCss = read(src('fallback.css'));
+  if (/<\/style/i.test(fallbackCss)) throw new Error('fallback.css 里不能出现 </style');
+  const fallbackJs = inlineSafe(read(src('fallback.js')), 'fallback.js');
+
+  html = replaceOnce(
+    html,
+    /<\/head>/i,
+    () => `<style id="xmas-fallback-style">\n${fallbackCss}\n</style>\n</head>`,
+    '回退样式插入点',
+  );
+  const runtimeTag = '<script id="xmas-gift-runtime">';
+  const runtimeAt = html.indexOf(runtimeTag);
+  if (runtimeAt < 0) throw new Error('回退脚本插入点：没找到礼物脚本');
+  html = html.slice(0, runtimeAt) + `<script id="xmas-fallback-script">\n${fallbackJs}\n</script>\n` + html.slice(runtimeAt);
+  return html;
+}
+
 /** 把模块脚本里的裸模块名换成最终资源地址，去掉旧浏览器不支持的 import map。 */
 function rewriteModuleImports(html, imports) {
   let modules = 0;
@@ -270,7 +289,7 @@ function split(html) {
 // 输出页面再按 HIDE_SHARE 决定是否对静态站隐藏分享链接。
 const source = withRuntime(read(src('page.html')));
 writeFileSync(src('page.html'), source);
-const page = withCompat(modernizeCss(withEnvelope(HIDE_SHARE ? hideShare(source) : source)));
+const page = withFallback(withCompat(modernizeCss(withEnvelope(HIDE_SHARE ? hideShare(source) : source))));
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(ASSETS, { recursive: true });

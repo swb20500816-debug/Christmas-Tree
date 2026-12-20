@@ -1,0 +1,190 @@
+/* 轻量圣诞树（Canvas 2D）只在 WebGL 树不可用时接管界面。 */
+xmas-tree.stage[data-fallback-tree] .canvas,
+xmas-tree.stage[data-fallback-tree] .star,
+xmas-tree.stage[data-fallback-tree] .cursor,
+xmas-tree.stage[data-fallback-tree] .unsupported,
+xmas-tree.stage[data-fallback-tree] .corner,
+xmas-tree.stage[data-fallback-tree] [data-action="mode"],
+xmas-tree.stage[data-fallback-tree] [data-action="gesture"],
+xmas-tree.stage[data-fallback-tree] [popovertarget="xmas-sound"] {
+  display: none !important;
+}
+
+/* .dock 原本只在 data-ready 后显示；轻量树用 data-fallback-tree 打开它。 */
+xmas-tree.stage[data-fallback-tree] .dock {
+  opacity: 1;
+  visibility: visible;
+}
+
+.xmas-fallback-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.xmas-fallback-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.xmas-fallback-cards {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.xmas-fallback-card {
+  position: absolute;
+  width: clamp(72px, 7.2vw, 104px);
+  margin: 0;
+  padding: 6px 6px 7px;
+  background: linear-gradient(160deg, #fffaf0, #f1e4cb);
+  border-radius: 2px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.24);
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(var(--scale, 1));
+  transform-origin: 50% 0%;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-fallback-card::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 1px;
+  height: 30px;
+  background: linear-gradient(to top, rgba(223, 192, 136, 0.9), rgba(223, 192, 136, 0));
+}
+.xmas-fallback-photo {
+  position: relative;
+  width: 100%;
+  padding-top: 104%;
+  overflow: hidden;
+  background: #161316;
+}
+.xmas-fallback-photo img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.xmas-fallback-caption {
+  margin: 4px 0 0;
+  padding: 0;
+  color: #4c2a2a;
+  font-size: 0.62rem;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xmas-fallback-remove {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid rgba(255, 235, 200, 0.45);
+  border-radius: 50%;
+  background: rgba(20, 16, 18, 0.88);
+  color: #f6e7d2;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.xmas-fallback-lightbox {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(3, 3, 8, 0.9);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.xmas-fallback-lightbox img {
+  max-width: min(92vw, 720px);
+  max-height: 76vh;
+  border: 6px solid #f8f0e2;
+  border-radius: 2px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+  object-fit: contain;
+}
+.xmas-fallback-lightbox-caption {
+  margin: 1rem 0 0;
+  color: #f6e7d2;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  text-align: center;
+  max-width: 36rem;
+}
+.xmas-fallback-lightbox-close {
+  position: absolute;
+  top: calc(1rem + env(safe-area-inset-top, 0px));
+  right: calc(1rem + env(safe-area-inset-right, 0px));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 235, 200, 0.4);
+  border-radius: 50%;
+  background: rgba(20, 16, 18, 0.7);
+  color: #f6e7d2;
+  font-size: 24px;
+  line-height: 42px;
+  text-align: center;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+@media (max-width: 640px) {
+  .xmas-fallback-card {
+    width: clamp(58px, 17vw, 78px);
+    padding: 3px 3px 5px;
+  }
+  .xmas-fallback-card::before {
+    height: 16px;
+  }
+  .xmas-fallback-caption {
+    font-size: 0.56rem;
+    margin-top: 2px;
+  }
+  .xmas-fallback-remove {
+    top: -10px;
+    right: -10px;
+    width: 28px;
+    height: 28px;
+    line-height: 26px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-fallback-card {
+    transition: none;
+  }
+}
