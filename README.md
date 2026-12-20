@@ -18,7 +18,7 @@
 - 构建时做了旧内核兼容转换：移除 `import map` 并把模块资源地址直接写进脚本（模块脚本门槛从 Chromium 89 降到约 85/87，实际代码仍含 `??=` 等 Chrome 85+ 语法）；展开 `@layer`；把 `width <= …` 这类范围媒体查询转成 `max-width` / `min-width`。
 - `src/compat.js` + `src/compat.css` 在浏览器不支持原生 Popover、`color-mix()`、`.at()` 时提供回退（菜单定位、主题面板、面板打开状态、颜色降级）；缺少 ES Module 或可选链/空值合并时，页面会显示明确的不支持提示。原生支持 Popover 的浏览器不会启用回退。
 - **轻量圣诞树回退**：当浏览器没有 WebGL2、WebGL 初始化报错、9 秒内没有渲染完成，或 WebGL 上下文丢失时，`src/fallback.js` 会自动启用 Canvas2D 粒子圣诞树，而不是停在空白或“无法显示”提示上。轻量模式保留照片上传（最多 24 张，仅图片）、照片卡与删图、祝福语、主题换色、全屏、隐藏界面、更多菜单和打开信封；照片仍写入同一个 IndexedDB，切回支持 WebGL 的浏览器后原来的照片和祝福语仍会出现。轻量模式暂不支持视频和音乐上传。
-- 想在不支持 WebGL 的设备上强制预览回退效果，可给网址加上 `?fallback=1`，例如 `https://swb20500816-debug.github.io/Christmas-Tree/?fallback=1`。
+- 小米官方浏览器（UA 含 `MiuiBrowser`）默认直接启用轻量圣诞树，避免出现 WebGL 看似初始化成功但树不显示的情况；在这类浏览器里想强制尝试原 WebGL 树可加 `?webgl=1`。其他设备想强制预览回退效果，可给网址加上 `?fallback=1`，例如 `https://swb20500816-debug.github.io/Christmas-Tree/?fallback=1`。
 - 信封适配了 `viewport-fit=cover` 与安全区、`-webkit-clip-path` / `backface-visibility`、触控 44px 点击目标、键盘 Tab 焦点循环，以及 Android 返回键（在浏览器支持 History API 时，返回键先收起信封而不是离开页面）。
 - `diagnose.html` 会在 10 秒后显示诊断面板，列出浏览器标识、ES Module、现代 JS 语法、WebGL2、popover 原生/回退、color-mix、inert 等状态，方便在真机上排查。
 - 说明：当前环境无法在真实小米 / vivo 手机上逐台测试；兼容性按上述内核版本和 Chromium 语法特性实现，并经过 Chromium/Edge 与 Node 模拟测试。更老的 MIUI Browser 10（Chromium 60/70）不在完整支持范围内。
