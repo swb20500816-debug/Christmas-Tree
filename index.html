@@ -844,6 +844,23 @@ html.xmas-popover-fallback .theme-panel[data-astro-cid-bwl4645o].xmas-popover-op
   }
 }
 
+/* ---------- Small-screen layout: restore the page's own mobile positions ---------- */
+@media (max-width: 40rem) {
+  .intro[data-astro-cid-6jukbrj4] {
+    top: calc(4.5rem + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  .dock[data-astro-cid-6jukbrj4] {
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  }
+  .corner[data-astro-cid-6jukbrj4] {
+    top: calc(12.5rem + env(safe-area-inset-top, 0px));
+  }
+  .tray[data-astro-cid-6jukbrj4] {
+    bottom: calc(1rem + var(--dock) + .75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 </style>
 <script id="xmas-compat-script">
 (function () {
@@ -2532,8 +2549,8 @@ void main() {
     var W = scene.W;
     var H = scene.H;
     var narrow = W <= 640;
-    var top = narrow ? H * 0.245 : H * 0.085;
-    var bottom = narrow ? H * 0.735 : H * 0.80;
+    var top = narrow ? H * 0.27 : H * 0.085;
+    var bottom = narrow ? H * 0.745 : H * 0.80;
     if (H < 480) { top = H * 0.14; bottom = H * 0.76; }
     var cx = W * 0.5;
     var radius = Math.min(W * (narrow ? 0.36 : 0.20), (bottom - top) * 0.40);
@@ -3502,6 +3519,7 @@ void main() {
 
   init();
 })();
+
 </script>
 <script id="xmas-gift-runtime">// 礼物的分享与读取。由 scripts/build.mjs 内联进页面末尾，先于树的脚本运行
 (() => {
