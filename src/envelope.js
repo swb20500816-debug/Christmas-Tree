@@ -77,10 +77,8 @@
     root.hidden = true;
     root.dataset.state = 'closed';
     root.classList.remove('is-open', 'is-leaving');
-    if (stage) {
-      if ('inert' in stage) stage.inert = false;
-      if ('inert' in reading) reading.inert = false;
-    }
+    if (stage && 'inert' in stage) stage.inert = false;
+    if (reading && 'inert' in reading) reading.inert = false;
     document.documentElement.classList.remove(lockClass);
     state = 'closed';
   }

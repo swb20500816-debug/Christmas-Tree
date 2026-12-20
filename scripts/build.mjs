@@ -90,7 +90,12 @@ function withEnvelope(html) {
   const markup = renderEnvelope();
   html = replaceOnce(html, /<\/head>/i, () => `<style id="xmas-envelope-style">\n${style}\n</style>\n</head>`, '信封样式插入点');
   html = replaceOnce(html, /<body>/, () => `<body>\n${markup}`, '信封结构插入点');
-  html = replaceOnce(html, /<\/body>/, () => `<script id="xmas-envelope-script">\n${script}\n</script>\n</body>`, '信封脚本插入点');
+  // 信封脚本必须排在礼物运行时之前：本地单文件启动时运行时会用当时的 DOM 作为分享底稿，
+  // 这样导出的离线文件才带信封脚本，不会出现“有信封样式却点不开”的页面。
+  const runtimeTag = '<script id="xmas-gift-runtime">';
+  const runtimeAt = html.indexOf(runtimeTag);
+  if (runtimeAt < 0) throw new Error('信封脚本插入点：没找到礼物脚本');
+  html = html.slice(0, runtimeAt) + `<script id="xmas-envelope-script">\n${script}\n</script>\n` + html.slice(runtimeAt);
   return html;
 }
 
