@@ -4,14 +4,14 @@
 
 **在线地址：** https://swb20500816-debug.github.io/Christmas-Tree/
 
-本项目基于 [Octy-10/xmas](https://github.com/Octy-10/xmas)（MIT）部署：打开站点是一棵会发光的粒子圣诞树，点工具栏的「上传」挂上照片/视频，点「祝福语」写一段话，点「分享文件」可导出一份内嵌照片与祝福的离线单文件 HTML。
+本项目基于 [Octy-10/xmas](https://github.com/Octy-10/xmas)（MIT）部署：打开站点是一棵会发光的粒子圣诞树，点工具栏的「上传」挂上照片/视频，点「更多」→「祝福语」写祝福语，点「分享文件」可导出一份内嵌照片与祝福的离线单文件 HTML。上游限制：祝福语最多 30 字，照片说明最多 20 字。
 
 ## GitHub Pages 部署说明
 
 - 本仓库 `gh-pages` 分支存放构建产物，由 GitHub Pages 提供静态访问；`main` 分支存放源码。
 - 为适配项目页子路径 `/Christmas-Tree/`，构建脚本把资源路径从 `/assets/...` 改为 `./assets/...`，`runtime.js` 读取离线底稿的地址也改为 `./offline.html`。
 - GitHub Pages 没有后端，无法使用上游的「分享链接」（`/api/share` 需要 Cloudflare R2 或 `server/server.mjs`），因此本部署版隐藏了该按钮，只保留「分享文件」。
-- 需要在线「分享链接」时：按下方「部署到自己的 Cloudflare」或「部署到自己的服务器」部署后端，然后去掉 `scripts/build.mjs` 中隐藏 `data-action="share"` 按钮的那行并重新构建。
+- 需要在线「分享链接」时：按下方「部署到自己的 Cloudflare」或「部署到自己的服务器」部署后端，然后把 `scripts/build.mjs` 顶部的 `HIDE_SHARE` 改为 `false` 并重新构建。源文件 `src/page.html` 已保留「分享链接」按钮，静态托管构建时才会隐藏它。
 - 本地构建（只需 Node，无需安装依赖）：
 
   ```bash

@@ -10,6 +10,9 @@ const root = join(import.meta.dirname, '..');
 const src = (name) => join(root, 'src', name);
 const OUT = join(root, 'public');
 const ASSETS = join(OUT, 'assets');
+// GitHub Pages 是纯静态托管，没有 /api/share 后端，输出时隐藏“分享链接”按钮；
+// 自建后端后把这里改成 false 并重新构建即可恢复。
+const HIDE_SHARE = true;
 
 const read = (path) => readFileSync(path, 'utf8');
 const mb = (text) => `${(Buffer.byteLength(text) / 1024 / 1024).toFixed(2)} MB`;
@@ -25,7 +28,7 @@ function replaceOnce(html, pattern, replace, label) {
   return out;
 }
 
-/** 把 src/runtime.js 内联进单文件，并确保「更多」菜单里有分享链接与分享文件。可重复执行 */
+/** 把 src/runtime.js 内联进单文件，并统一「更多」菜单里的「分享文件」按钮文案。可重复执行 */
 function withRuntime(html) {
   const OPEN = '<script id="xmas-gift-runtime">';
   const EXPORT = /<button type="button" class="pill" data-action="export" data-astro-cid-h63hbiql>(?:导出|导出文件|分享文件)<\/button>/;
@@ -34,14 +37,18 @@ function withRuntime(html) {
   if (start < 0) throw new Error('page.html 里没找到礼物脚本');
   html = html.slice(0, start) + OPEN + inlineSafe(read(src('runtime.js')), 'runtime.js') + html.slice(html.indexOf('</script>', start));
 
-  // 纯静态托管（如 GitHub Pages）没有 /api/share 后端，不能提供“分享链接”；
-  // 只保留不依赖服务器的“分享文件”（导出离线 HTML）。
-  html = html.replace(/<button[^>]*data-action="share"[^>]*>[^<]*<\/button>/, '');
   const exportButton = html.match(EXPORT);
   if (!exportButton) throw new Error('page.html 里没找到分享文件按钮');
   const buttons = exportButton[0].replace(/>[^<]+</, '>分享文件<');
   html = html.replace(EXPORT, () => buttons);
-  return html.replace(/<!-- 不常用的操作：[^>]*-->/, '<!-- 不常用的操作：分享文件、主题、祝福语、全屏、隐藏界面 -->');
+  return html.replace(/<!-- 不常用的操作：[^>]*-->/, '<!-- 不常用的操作：分享链接、分享文件、主题、祝福语、全屏、隐藏界面 -->');
+}
+
+/** 纯静态托管输出：移除依赖 /api/share 后端的“分享链接”，保留“分享文件”。 */
+function hideShare(html) {
+  const removed = html.replace(/<button[^>]*data-action="share"[^>]*>[^<]*<\/button>/, '');
+  if (removed === html) throw new Error('page.html 里没找到分享链接按钮');
+  return removed.replace(/<!-- 不常用的操作：[^>]*-->/, '<!-- 不常用的操作：分享文件、主题、祝福语、全屏、隐藏界面 -->');
 }
 
 /** 写进 assets/，返回站内地址。同样的内容得到同样的文件名 */
@@ -92,11 +99,16 @@ function split(html) {
   return html;
 }
 
-const page = withRuntime(read(src('page.html')));
-writeFileSync(src('page.html'), page);
+// 源文件保留上游的分享链接功能，构建只做运行时内联并写回；
+// 输出页面再按 HIDE_SHARE 决定是否对静态站隐藏分享链接。
+const source = withRuntime(read(src('page.html')));
+writeFileSync(src('page.html'), source);
+const page = HIDE_SHARE ? hideShare(source) : source;
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(ASSETS, { recursive: true });
+// GitHub Pages 默认会走 Jekyll；保留 .nojekyll，确保带下划线等特殊命名的文件不被忽略。
+writeFileSync(join(OUT, '.nojekyll'), '\n');
 
 const site = split(page);
 const diagnose = replaceOnce(site, '<meta charset="utf-8">', () => `<meta charset="utf-8"><script>${inlineSafe(read(src('diagnose.js')), 'diagnose.js')}</script>`, '诊断脚本插入点');

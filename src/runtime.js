@@ -347,7 +347,7 @@
     if (response.status === 413) return note('照片和视频太大了，去掉几个再分享');
     if (!response.ok) throw new Error('上传失败 ' + response.status);
     const { id } = await response.json();
-    const url = location.origin + '/?g=' + id;
+    const url = new URL('./?g=' + id, location.href).href;
     try {
       await navigator.clipboard.writeText(url);
       note('链接已复制，30 天内有效，发给对方就能看到');
