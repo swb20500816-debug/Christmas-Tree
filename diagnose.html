@@ -2597,7 +2597,7 @@ void main() {
     var W = scene.W;
     var H = scene.H;
     var narrow = W <= 640;
-    var top = narrow ? H * 0.27 : H * 0.085;
+    var top = narrow ? Math.max(H * 0.27, 176) : H * 0.085;
     var bottom = narrow ? H * 0.745 : H * 0.80;
     if (H < 480) { top = H * 0.14; bottom = H * 0.76; }
     var cx = W * 0.5;
