@@ -2249,7 +2249,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
         function addPhotoParticle(src, aspect) {
             const tex = new THREE.TextureLoader().load(src);
             tex.colorSpace = THREE.SRGBColorSpace;
-            const baseH = 1.25;
+            const baseH = 1.85;
             const baseW = baseH * Math.min(aspect, 2.2);
             const frameGeo = new THREE.BoxGeometry(baseW + 0.16, baseH + 0.16, 0.05);
             const frameMat = new THREE.MeshStandardMaterial({
@@ -2264,7 +2264,6 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
             const group = new THREE.Group();
             group.add(frame);
             group.add(photo);
-            group.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
             mainGroup.add(group);
             particleSystem.push(new Particle(group, 'PHOTO', false));
             photoGroups.push(group);
@@ -2279,7 +2278,8 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
                 this.posScatter = new THREE.Vector3();
 
                 const h = CONFIG.particles.treeHeight;
-                let t = Math.pow(Math.random(), 1.5);
+                // 照片分布在树枝中下段，避开树顶大星星和地面礼盒
+                let t = 0.08 + 0.74 * Math.pow(Math.random(), 1.25);
                 const y = (t * h) - h/2;
                 let rMax = CONFIG.particles.treeRadius * (1.0 - t);
                 if (rMax < 0.5) rMax = 0.5;
@@ -2616,20 +2616,24 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
             }
             mainGroup.rotation.x = STATE.rotation.x;
             mainGroup.rotation.y = STATE.rotation.y;
+            mainGroup.updateWorldMatrix(true, false);
 
             // 相机极轻的呼吸，制造"镜头活着"的梦幻感
             camera.position.x = Math.sin(t * 0.17) * 0.7;
             camera.position.y = 2 + Math.sin(t * 0.23) * 0.38;
+            // 照片和树顶星始终朝向镜头，树旋转时不会变成侧面的细条
+            photoGroups.forEach(g => g.lookAt(camera.position));
 
             // 星星呼吸（散开时一起化掉，否则会剩一颗星悬在空中很出戏）
             if (starSprite) {
+                starSprite.star.lookAt(camera.position);
                 const pulse = 0.82 + 0.18 * Math.sin(t * 1.6);
                 starSprite.halo1.material.opacity = (0.085 * pulse + 0.05) * solid;
                 starSprite.halo2.material.opacity = (0.14 * pulse + 0.07) * solid;
                 const hs = 4.9 + Math.sin(t * 1.6) * 0.45;
                 starSprite.halo1.scale.set(hs, hs, 1);
-                starSprite.star.rotation.y = Math.sin(t * 0.45) * 0.13;
-                starSprite.star.rotation.z = Math.sin(t * 0.5) * 0.04;
+                starSprite.star.rotateY(Math.sin(t * 0.45) * 0.13);
+                starSprite.star.rotateZ(Math.sin(t * 0.5) * 0.04);
                 starSprite.star.material.opacity = Math.min(1, solid * 1.6);
                 starSprite.star.visible = solid > 0.03;
                 starSprite.halo1.visible = solid > 0.03;
@@ -2638,6 +2642,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
             }
 
             particleSystem.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
+            photoGroups.forEach(g => g.lookAt(camera.position));
             composer.render();
         }
     </script>
