@@ -195,7 +195,7 @@ h1 { word-break: break-word; }
     <div id="setup-screen" class="fullscreen-overlay" style="z-index: 150; display: none;">
         <div class="setup-container">
             <h2 class="setup-title">圣 诞 设 置</h2>
-            <p class="setup-sub" style="font-size:13px; line-height:1.7; color:#a8967a;">先选好照片和祝福语，点开始就能看到树；摄像头手势可以之后在「更多」里再开。</p>
+            <p class="setup-sub" style="font-size:13px; line-height:1.7; color:#a8967a;">先选好照片和祝福语，点开始就能看到树；进入后会自动播放经典圣诞歌，也能在「更多」里更换音乐、开启摄像头手势。</p>
 
             <div class="setup-group">
                 <label class="setup-label" for="greeting-input">祝福语（最多 25 个字）</label>
@@ -203,7 +203,7 @@ h1 { word-break: break-word; }
             </div>
 
             <div class="setup-group">
-                <label class="setup-label">挂上照片（可多选，最多 12 张）</label>
+                <label class="setup-label">挂上照片（可多选，最多 20 张）</label>
                 <div class="file-input-wrapper">
                     <button type="button" class="file-btn" id="photo-btn" onclick="document.getElementById('photo-input').click()">选择图片</button>
                     <input type="file" id="photo-input" class="xmas-file-input" multiple accept="image/*" tabindex="-1" aria-hidden="true" onchange="handleSetupFiles(this, 'photo-btn')">
@@ -211,11 +211,8 @@ h1 { word-break: break-word; }
             </div>
 
             <div class="setup-group">
-                <label class="setup-label">背景音乐（可选）</label>
-                <div class="file-input-wrapper">
-                    <button type="button" class="file-btn" id="music-btn" onclick="document.getElementById('music-input').click()">选择音频</button>
-                    <input type="file" id="music-input" class="xmas-file-input" accept="audio/*" tabindex="-1" aria-hidden="true" onchange="handleSetupFiles(this, 'music-btn')">
-                </div>
+                <label class="setup-label">背景音乐</label>
+                <p class="setup-music-note">进入后自动播放经典圣诞歌《Last Christmas》，想换歌可在圣诞树界面的「更多」里选择音频。</p>
             </div>
 
             <button type="button" class="action-btn" id="start-btn" onclick="finishSetupAndReveal()">开 始</button>
@@ -242,7 +239,7 @@ h1 { word-break: break-word; }
 
     <script>
         // --- GLOBAL VARIABLES ---
-        const XMAS_MAX_PHOTOS = 12;
+        const XMAS_MAX_PHOTOS = 20;
         const XMAS_PHOTO_MAX_SIDE = 800;
         window.XMAS_MAX_PHOTOS = XMAS_MAX_PHOTOS;
         let selectedPhotos = [];
@@ -252,8 +249,10 @@ h1 { word-break: break-word; }
         let photoTask = Promise.resolve();
         let musicAudio = null;
         let musicUrl = null;
+        let musicSource = null; // 'default' | 'custom'
         let finishingSetup = false;
         let started = false;
+        const DEFAULT_MUSIC_URL = './assets/last-christmas.mp3';
         // ?demo=1 跳过信封/设置页，直接看画面（调试 / 截图用）
         const DEMO = new URLSearchParams(location.search).has('demo');
         window.__xmasDemo = DEMO;
@@ -284,6 +283,7 @@ h1 { word-break: break-word; }
             if (DEMO) {
                 hideSystemLoader();
                 document.getElementById('setup-screen').style.display = 'none';
+                startDefaultMusic();
                 if (window.__demoActivate) setTimeout(() => window.__demoActivate(), 120);
                 return;
             }
@@ -309,6 +309,7 @@ h1 { word-break: break-word; }
         window.__xmasStartWithoutSetup = function () {
             if (started) return;
             started = true;
+            startDefaultMusic();
             hideSystemLoader();
             const setup = document.getElementById('setup-screen');
             if (setup) setup.style.display = 'none';
@@ -354,25 +355,57 @@ h1 { word-break: break-word; }
         window.XmasPreparePhoto = preparePhoto;
 
         // --- MUSIC ---
-        function startMusicFromBlob(file) {
-            if (!file) return;
+        // 默认曲目：进入圣诞树后自动播放；设置页不再提供选歌，只在树内「更多」里更换。
+        function playMusicAudio() {
+            if (!musicAudio) return;
+            try {
+                const p = musicAudio.play();
+                if (p && p.catch) p.catch(function () {});
+            } catch (e) {}
+        }
+        function setMusicSource(src, source) {
             if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
-            if (musicUrl) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} }
-            userAudio = file;
-            musicUrl = URL.createObjectURL(file);
-            musicAudio = new Audio(musicUrl);
+            // src 可能是刚创建的新 blob URL，不能把正在使用的新地址一起 revoke 掉。
+            if (musicUrl && musicUrl !== src) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
+            musicSource = source;
+            musicAudio = new Audio(src);
             musicAudio.loop = true;
             musicAudio.volume = 0.5;
             musicAudio.preload = 'auto';
-            const p = musicAudio.play();
-            if (p && p.catch) p.catch(function () {});
+            musicAudio.setAttribute('playsinline', '');
+            playMusicAudio();
+        }
+        function startDefaultMusic() {
+            if (userAudio) { if (musicAudio) playMusicAudio(); return; }
+            if (!musicAudio || musicSource !== 'default') {
+                setMusicSource(DEFAULT_MUSIC_URL, 'default');
+            } else {
+                playMusicAudio();
+            }
+        }
+        function startMusicFromBlob(file) {
+            if (!file) return;
+            userAudio = file;
+            const previousUrl = musicUrl;
+            musicUrl = URL.createObjectURL(file);
+            setMusicSource(musicUrl, 'custom');
+            if (previousUrl && previousUrl !== musicUrl) { try { URL.revokeObjectURL(previousUrl); } catch (e) {} }
         }
         window.XmasSetMusic = startMusicFromBlob;
-        // iOS/Safari 可能拦截非手势触发的 play()：任何一次触摸都尝试恢复已选音乐
+        window.__xmasMusicState = function () {
+            return {
+                source: musicSource,
+                paused: musicAudio ? musicAudio.paused : null,
+                currentSrc: musicAudio ? musicAudio.currentSrc : '',
+                duration: musicAudio ? musicAudio.duration : 0,
+                readyState: musicAudio ? musicAudio.readyState : 0,
+                error: musicAudio && musicAudio.error ? musicAudio.error.code : null
+            };
+        };
+        // iOS/Safari 可能拦截非手势触发的 play()：任何一次触摸都尝试恢复默认或已选音乐
         document.addEventListener('pointerdown', function () {
-            if (userAudio && musicAudio && musicAudio.paused) {
-                const p = musicAudio.play();
-                if (p && p.catch) p.catch(function () {});
+            if (musicAudio && musicAudio.paused && !document.documentElement.classList.contains('xmas-envelope-locked')) {
+                playMusicAudio();
             }
         }, { passive: true });
 
@@ -405,12 +438,6 @@ h1 { word-break: break-word; }
                     }
                 })();
                 photoTask.catch(function () {});
-            } else if (btnId === 'music-btn') {
-                startMusicFromBlob(input.files[0]);
-                if (btn) {
-                    btn.classList.add('selected');
-                    btn.innerText = '已选：' + input.files[0].name.slice(0, 18);
-                }
             }
         }
         window.handleSetupFiles = handleSetupFiles;
@@ -418,6 +445,8 @@ h1 { word-break: break-word; }
         async function finishSetupAndReveal() {
             if (started || finishingSetup) return;
             finishingSetup = true;
+            // 必须在这次点击的手势上下文中启动音乐，等照片处理完再播放会被浏览器拦截。
+            if (userAudio) { if (musicAudio) playMusicAudio(); } else { startDefaultMusic(); }
             const startBtn = document.getElementById('start-btn');
             if (startBtn) startBtn.innerText = '正 在 挂 上 照 片…';
             try { await photoTask; } catch (e) {}
@@ -427,14 +456,7 @@ h1 { word-break: break-word; }
             if (selectedPhotos.length > 0 && window.addPhotosToRunningScene) {
                 window.addPhotosToRunningScene(selectedPhotos);
             }
-            if (userAudio) {
-                if (musicAudio) {
-                    const p = musicAudio.play();
-                    if (p && p.catch) p.catch(function () {});
-                } else {
-                    startMusicFromBlob(userAudio);
-                }
-            }
+            if (musicAudio && musicAudio.paused) playMusicAudio();
 
             const setupScreen = document.getElementById('setup-screen');
             started = true;
@@ -445,7 +467,7 @@ h1 { word-break: break-word; }
                 setupScreen.style.display = 'none';
                 if (isCameraReady) {
                     const wrap = document.getElementById('webcam-wrapper');
-                    if (wrap) wrap.style.opacity = '0.38';
+                    if (wrap) wrap.style.opacity = '0.65';
                 }
             }, 520);
         }
@@ -457,13 +479,18 @@ h1 { word-break: break-word; }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 throw new Error('当前浏览器不支持摄像头调用');
             }
-            globalStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-                audio: false
-            });
+            try {
+                globalStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } },
+                    audio: false
+                });
+            } catch (constraintErr) {
+                // 部分内置浏览器不支持 facingMode/frameRate 约束，退回最简单的视频请求。
+                globalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
             isCameraReady = true;
             const wrap = document.getElementById('webcam-wrapper');
-            if (wrap) wrap.style.opacity = started ? '0.38' : '0';
+            if (wrap) wrap.style.opacity = started ? '0.65' : '0';
             if (window.initMediaPipeModule) window.initMediaPipeModule(globalStream);
             return true;
         }
@@ -475,7 +502,7 @@ h1 { word-break: break-word; }
             try {
                 await enableCamera();
                 if (btn) { btn.disabled = false; btn.innerText = '摄像头手势已开启'; }
-                if (window.XmasToast) window.XmasToast('手势已开启，张手散开、握拳聚拢');
+                if (window.XmasToast) window.XmasToast('手势已开启：张手散开、握拳聚拢、捏合看照片');
             } catch (e) {
                 if (btn) { btn.disabled = false; btn.innerText = '开启摄像头手势（可选）'; }
                 if (window.XmasToast) window.XmasToast('未开启手势：' + (e && e.message ? e.message : '权限被拒绝'));
@@ -701,7 +728,9 @@ h1 { word-break: break-word; }
         window.addPhotosToRunningScene = function (photos) {
             if (!photos || !photos.length) return 0;
             let added = 0;
+            const room = Math.max(0, XMAS_MAX_PHOTOS - window.__xmasPhotoCount());
             photos.forEach(photoData => {
+                if (added >= room) return;
                 if (!photoData || !photoData.src) return;
                 addPhotoParticle(photoData.src, photoData.aspect || 1);
                 added++;
@@ -1478,7 +1507,8 @@ h1 { word-break: break-word; }
         }
 
         // ---------- 手势诊断面板 ----------
-        const DIAG = { hand: false, ext: 0, pinch: '—', model: '加载中', err: '', frames: 0 };
+        const DIAG = { hand: false, ext: 0, pinch: '—', gesture: '—', model: '加载中', err: '', frames: 0 };
+        window.__xmasDiag = function () { return Object.assign({}, DIAG); };
         window.__diag = DIAG;
         let diagVisible = new URLSearchParams(location.search).has('diag');
         function updateDiag() {
@@ -1492,6 +1522,7 @@ h1 { word-break: break-word; }
                 '检测到手　' + (DIAG.hand ? '是' : '否') + '\n' +
                 '伸直手指　' + DIAG.ext + ' 根\n' +
                 '捏合比　　' + DIAG.pinch + '\n' +
+                '手势判定　' + DIAG.gesture + '\n' +
                 '当前状态　' + STATE.mode +
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
         }
@@ -1551,8 +1582,12 @@ h1 { word-break: break-word; }
 
         let lastVideoTime = -1;
         let predictRunning = false;
-        let candAction = null, candCount = 0;
-        const STABLE_FRAMES = 6;
+        let gestureStable = null, gestureFrames = 0, gestureLatched = null;
+        let gestureLastActionAt = 0;
+        let pinchHeld = false;
+        const GESTURE_STABLE_FRAMES = 4;
+        const GESTURE_COOLDOWN_MS = 700;
+        const GESTURE_LABELS = { SCATTER: '张手 · 散开', TREE: '握拳 · 聚拢', FOCUS: '捏合 · 看照片' };
 
         function startPredict() {
             if (predictRunning) return;
@@ -1560,26 +1595,124 @@ h1 { word-break: break-word; }
             predictWebcam();
         }
 
-        // 掌宽归一：手离镜头远近不影响判定
-        function classifyGesture(lm) {
-            const d = function (a, b) { return Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y); };
-            const palm = Math.max(d(0, 9), 1e-6);
-            let extended = 0;
-            [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(function (pair) {
-                if (d(pair[0], 0) > d(pair[1], 0) * 1.22) extended++;
-            });
-            const indexOpen = d(8, 0) > d(5, 0) * 1.10;
-            return { extended: extended, palm: palm, pinch: d(4, 8) / palm, indexOpen: indexOpen };
+        // 以手腕到中指根部的掌长做归一化；x/z 按画面宽高比校正，避免横竖屏拉伸误判。
+        // 手指伸直时 MCP-PIP-TIP 接近 180°，握拳时明显小于 140°；比单纯比较指尖到手腕的距离更稳。
+        function classifyGesture(lm, aspect) {
+            const a = aspect || ((video && video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 4 / 3);
+            const pts = lm.map(function (p) { return { x: p.x * a, y: p.y, z: (p.z || 0) * a }; });
+            const d = function (i, j) { return Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z); };
+            const palm = Math.max(d(0, 9), 1e-5);
+            function fingerExtended(mcp, pip, tip) {
+                const v1x = pts[mcp].x - pts[pip].x, v1y = pts[mcp].y - pts[pip].y, v1z = pts[mcp].z - pts[pip].z;
+                const v2x = pts[tip].x - pts[pip].x, v2y = pts[tip].y - pts[pip].y, v2z = pts[tip].z - pts[pip].z;
+                const len1 = Math.hypot(v1x, v1y, v1z), len2 = Math.hypot(v2x, v2y, v2z);
+                if (len1 < 1e-5 || len2 < 1e-5) return false;
+                const cos = (v1x * v2x + v1y * v2y + v1z * v2z) / (len1 * len2);
+                const far = d(tip, 0) > d(pip, 0) * 1.10;
+                return cos < -0.70 && far;
+            }
+            const fingers = [
+                fingerExtended(5, 6, 8),
+                fingerExtended(9, 10, 12),
+                fingerExtended(13, 14, 16),
+                fingerExtended(17, 18, 20)
+            ];
+            const extended = fingers.filter(Boolean).length;
+            // 捏合时食指可能略有弯曲，不能要求 PIP 完全伸直；只要指尖明显远离手腕即可。
+            const indexOpen = d(8, 0) > d(5, 0) * 1.05;
+            const pinch = d(4, 8) / palm;
+            // 捏合滞回：进入 <0.28、松开 >0.44，避免拇指/食指边界抖动。
+            pinchHeld = pinch < (pinchHeld ? 0.44 : 0.28) && indexOpen;
+            let gesture = null;
+            if (pinchHeld) gesture = 'FOCUS';
+            else if (extended >= 4) gesture = 'SCATTER';
+            else if (extended <= 1) gesture = 'TREE';
+            return { extended: extended, palm: palm, pinch: pinch, indexOpen: indexOpen, gesture: gesture };
         }
 
-        function decideAction(g) {
-            if (STATE.mode === 'FOCUS') return (g.pinch > 0.55) ? 'SCATTER' : null;
-            const hasPhoto = particleSystem.some(function (p) { return p.type === 'PHOTO'; });
-            if (g.pinch < 0.30 && g.indexOpen) return hasPhoto ? 'FOCUS' : null;
-            if (g.extended >= 4) return 'SCATTER';
-            if (g.extended <= 1) return 'TREE';
-            return null;
+        function drawWebcamPreview(lm, gesture) {
+            if (!webcamCtx || !webcamCanvas) return;
+            const w = webcamCanvas.width, h = webcamCanvas.height;
+            webcamCtx.save();
+            webcamCtx.translate(w, 0);
+            webcamCtx.scale(-1, 1);
+            if (video && video.readyState >= 2) {
+                try { webcamCtx.drawImage(video, 0, 0, w, h); } catch (e) {}
+            }
+            webcamCtx.restore();
+            if (lm && lm.length >= 21) {
+                const pts = lm.map(function (p) { return { x: (1 - p.x) * w, y: p.y * h }; });
+                const links = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+                webcamCtx.strokeStyle = 'rgba(255, 214, 140, 0.55)';
+                webcamCtx.lineWidth = 1.2;
+                webcamCtx.beginPath();
+                links.forEach(function (L) {
+                    webcamCtx.moveTo(pts[L[0]].x, pts[L[0]].y);
+                    webcamCtx.lineTo(pts[L[1]].x, pts[L[1]].y);
+                });
+                webcamCtx.stroke();
+                webcamCtx.fillStyle = 'rgba(255, 234, 180, 0.95)';
+                pts.forEach(function (p) {
+                    webcamCtx.beginPath();
+                    webcamCtx.arc(p.x, p.y, 1.7, 0, Math.PI * 2);
+                    webcamCtx.fill();
+                });
+            }
+            webcamCtx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+            webcamCtx.fillRect(0, h - 20, w, 20);
+            webcamCtx.fillStyle = '#ffe3a8';
+            webcamCtx.font = '11px "Microsoft YaHei", "PingFang SC", sans-serif';
+            webcamCtx.textAlign = 'center';
+            webcamCtx.textBaseline = 'middle';
+            webcamCtx.fillText(gesture ? GESTURE_LABELS[gesture] : (lm ? '保持手势…' : '请把手放进画面'), w / 2, h - 10);
         }
+
+        function resetGestureTracking() {
+            gestureStable = null;
+            gestureFrames = 0;
+            gestureLatched = null;
+            pinchHeld = false;
+        }
+
+        // 逐帧防抖 + 触发锁存：同一个手势不松开不会重复触发，动作间隔至少 700ms。
+        function handleGesture(gesture, now) {
+            if (!STATE.interactionEnabled) return;
+            if (gesture !== gestureStable) {
+                gestureStable = gesture;
+                gestureFrames = gesture ? 1 : 0;
+            } else if (gesture) {
+                gestureFrames++;
+            }
+            if (!gesture) { gestureLatched = null; return; }
+            if (gesture === gestureLatched || gestureFrames < GESTURE_STABLE_FRAMES) return;
+            if (now - gestureLastActionAt < GESTURE_COOLDOWN_MS) return;
+            let acted = false, message = '';
+            if (gesture === 'SCATTER') {
+                if (STATE.mode !== 'SCATTER') { changeState('SCATTER'); acted = true; message = '手势：星光散开'; }
+            } else if (gesture === 'TREE') {
+                if (STATE.mode !== 'TREE') { changeState('TREE'); acted = true; message = '手势：聚成圣诞树'; }
+            } else if (gesture === 'FOCUS') {
+                const photos = particleSystem.filter(function (p) { return p.type === 'PHOTO'; });
+                if (photos.length > 0) {
+                    STATE.mode = 'FOCUS';
+                    STATE.photoIndex = (STATE.photoIndex + 1) % photos.length;
+                    STATE.focusTarget = photos[STATE.photoIndex].mesh;
+                    acted = true;
+                    message = '手势：聚焦第 ' + (STATE.photoIndex + 1) + ' 张照片';
+                } else {
+                    message = '还没有照片，点「+ 照片」挂上后再捏合';
+                }
+            }
+            gestureLatched = gesture;
+            gestureLastActionAt = now;
+            if (acted || (message && gesture === 'FOCUS')) {
+                if (window.XmasToast) window.XmasToast(message);
+            }
+        }
+
+        window.__xmasGestureClassify = function (lm, aspect) { pinchHeld = false; return classifyGesture(lm, aspect); };
+        window.__xmasGestureHandle = handleGesture;
+        window.__xmasGestureReset = resetGestureTracking;
 
         async function predictWebcam() {
             try {
@@ -1592,34 +1725,22 @@ h1 { word-break: break-word; }
                             const lm = hits[0];
                             const g = classifyGesture(lm);
                             DIAG.hand = true; DIAG.ext = g.extended; DIAG.pinch = g.pinch.toFixed(2);
+                            DIAG.gesture = g.gesture ? GESTURE_LABELS[g.gesture] : '未识别';
                             STATE.hand.detected = true;
-                            STATE.hand.x = (lm[9].x - 0.5) * 2;
+                            // 预览画面是镜像的，手的位置也镜像，手右移时画面同步右转。
+                            STATE.hand.x = -(lm[9].x - 0.5) * 2;
                             STATE.hand.y = (lm[9].y - 0.5) * 2;
-
-                            if (STATE.interactionEnabled) {
-                                const act = decideAction(g);
-                                if (act && act === candAction) { candCount++; }
-                                else { candAction = act; candCount = act ? 1 : 0; }
-                                const need = (act === 'FOCUS') ? 2 : STABLE_FRAMES;
-                                if (act && candCount >= need) {
-                                    if (act === 'FOCUS') {
-                                        const photos = particleSystem.filter(p => p.type === 'PHOTO');
-                                        if (photos.length > 0) {
-                                            STATE.mode = 'FOCUS';
-                                            STATE.photoIndex = (STATE.photoIndex + 1) % photos.length;
-                                            STATE.focusTarget = photos[STATE.photoIndex].mesh;
-                                        }
-                                    } else {
-                                        changeState(act);
-                                    }
-                                    candAction = null; candCount = 0;
-                                }
-                            }
+                            drawWebcamPreview(lm, g.gesture);
+                            handleGesture(g.gesture, performance.now());
                         } else {
                             DIAG.hand = false;
+                            DIAG.gesture = '未检测到手';
                             STATE.hand.detected = false;
-                            candAction = null; candCount = 0;
+                            resetGestureTracking();
+                            drawWebcamPreview(null, null);
                         }
+                    } else {
+                        drawWebcamPreview(null, null);
                     }
                 }
             } catch (err) {

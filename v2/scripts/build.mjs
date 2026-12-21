@@ -54,6 +54,8 @@ writeFileSync(join(OUT, '.nojekyll'), '\n');
 
 // 1) 静态资源与许可
 cpSync(upstream('vendor'), join(OUT, 'vendor'), { recursive: true });
+cpSync(join(root, 'assets'), join(OUT, 'assets'), { recursive: true });
+if (!existsSync(join(OUT, 'assets', 'last-christmas.mp3'))) throw new Error('缺少默认音乐 assets/last-christmas.mp3');
 mkdirSync(join(OUT, 'licenses'), { recursive: true });
 copyFileSync(upstream('LICENSE'), join(OUT, 'licenses', 'starlit-LICENSE'));
 copyFileSync(upstream('NOTICE'), join(OUT, 'licenses', 'starlit-NOTICE'));
@@ -88,6 +90,7 @@ for (const [label, needle] of [
   ['祝福语弹窗', 'id="xmas-modal"'],
   ['摄像头预览', 'id="webcam-preview"'],
   ['经典版链接', './classic.html'],
+  ['默认音乐', './assets/last-christmas.mp3'],
 ]) {
   if (!page.includes(needle)) throw new Error(`缺少 ${label}：${needle}`);
 }

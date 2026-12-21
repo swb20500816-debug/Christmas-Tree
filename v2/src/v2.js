@@ -85,7 +85,7 @@
   var photoInput = document.getElementById('live-photo-input');
   var photoBtn = document.getElementById('xmas-photo');
   var photoBusy = false;
-  function photoMax() { return window.XMAS_MAX_PHOTOS || 12; }
+  function photoMax() { return window.XMAS_MAX_PHOTOS || 20; }
   function photoCount() { return window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0; }
   if (photoBtn && photoInput) {
     photoBtn.addEventListener('click', function () {
@@ -199,9 +199,9 @@
     toast('正在请求摄像头权限…');
     window.__xmasEnableCamera().then(function () {
       var wrap = document.getElementById('webcam-wrapper');
-      if (wrap) wrap.style.opacity = '0.38';
+      if (wrap) wrap.style.opacity = '0.65';
       syncCameraMenuItem();
-      toast('手势已开启，张手散开、握拳聚拢');
+      toast('手势已开启：张手散开、握拳聚拢、捏合看照片');
     }).catch(function (err) {
       toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
     });
