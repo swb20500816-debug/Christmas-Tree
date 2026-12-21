@@ -97,6 +97,10 @@
         #init-btn { display: none; margin-top: 30px; }
 
         /* Webcam hidden */
+        #webcam {
+            position: fixed; left: -9999px; top: 0; width: 2px; height: 2px;
+            opacity: 0.01; pointer-events: none;
+        }
         #webcam-wrapper {
             position: absolute; bottom: 20px; right: 20px; width: 100px; height: 75px;
             opacity: 0; pointer-events: none; z-index: 50;
@@ -119,7 +123,7 @@
         }
         /* 入场淡入：纯 CSS 自动结束，即使脚本报错也不会把画面永远盖住 */
         #fade-in {
-            position: fixed; inset: 0; background: #0d0703; z-index: 300;
+            position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; background: #0d0703; z-index: 300;
             opacity: 1; pointer-events: none;
             animation: fadeAway 1.5s ease 0.2s forwards;
         }
@@ -238,7 +242,7 @@ h1 { word-break: break-word; }
     <!-- WEBCAM -->
     <div id="diag"></div>
     <div id="webcam-wrapper">
-        <video id="webcam" autoplay playsinline style="display:none;"></video>
+        <video id="webcam" autoplay playsinline muted></video>
         <canvas id="webcam-preview"></canvas>
     </div>
 
@@ -295,7 +299,13 @@ h1 { word-break: break-word; }
         }
 
         window.onload = () => {
-            if (window.startThreeEngine) window.startThreeEngine();
+            // 模块脚本整体失败（网络中断、旧内核不支持 module、静态 import 解析失败等）时，
+            // 这里必须给出可见错误，不能把加载层隐藏后留一个纯黑屏。
+            if (!window.startThreeEngine) {
+                if (window.__xmasShowFatal) window.__xmasShowFatal('三维引擎脚本没有加载成功，可能是网络中断或浏览器版本过旧。');
+                return;
+            }
+            window.startThreeEngine();
 
             const status = document.getElementById('sys-status');
             const spinner = document.getElementById('sys-spinner');
@@ -510,10 +520,24 @@ h1 { word-break: break-word; }
                 // 部分内置浏览器不支持 facingMode/frameRate 约束，退回最简单的视频请求。
                 globalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
             }
+            // 手势库/模型真正就绪后才算“已开启”；失败时释放摄像头并回滚状态，
+            // 避免菜单显示“已开启”但实际没有任何识别。
+            let ready = false;
+            try {
+                ready = window.initMediaPipeModule ? await window.initMediaPipeModule(globalStream) : false;
+            } catch (initErr) {
+                ready = false;
+            }
+            if (!ready) {
+                isCameraReady = false;
+                try { globalStream.getTracks().forEach(function (track) { track.stop(); }); } catch (e) {}
+                try { globalStream = null; } catch (e) {}
+                try { var v = document.getElementById('webcam'); if (v) { v.srcObject = null; } } catch (e) {}
+                throw new Error('手势识别引擎加载失败，请检查网络后重试');
+            }
             isCameraReady = true;
             const wrap = document.getElementById('webcam-wrapper');
             if (wrap) wrap.style.opacity = started ? '0.65' : '0';
-            if (window.initMediaPipeModule) window.initMediaPipeModule(globalStream);
             return true;
         }
         window.__xmasEnableCamera = enableCamera;
@@ -532,7 +556,6 @@ h1 { word-break: break-word; }
         };
 
         window.addEventListener('keydown', function (e) {
-            if (window.__xmasViewerOpen) return;
             if (!e.key || e.key.toLowerCase() !== 'r') return;
             const tag = (e.target && e.target.tagName) || '';
             if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
@@ -725,13 +748,16 @@ h1 { word-break: break-word; }
 
         function showFatal(e) {
             var msg = String(e && e.message ? e.message : e);
+            if (window.__xmasShowFatal) { window.__xmasShowFatal(msg); return; }
+            if (document.getElementById('xmas-fatal')) return;
             var d = document.createElement('div');
-            d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0b0805;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
+            d.id = 'xmas-fatal';
+            d.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0b0805;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
             d.innerHTML = '<div style="max-width:560px;padding:28px 30px;border-radius:14px;border:1px solid rgba(240,200,130,.3);background:rgba(24,17,10,.95);color:#a99f8d;font-size:14px;line-height:1.9">'
                 + '<div style="color:#f3e6cd;font-size:19px;margin-bottom:12px">三维引擎启动失败</div>'
-                + '<p>这通常是浏览器不支持 WebGL 或系统版本过旧。可以换用系统浏览器，或打开经典版（兼容模式）。</p>'
+                + '<p>请先刷新页面重试。如果仍然失败，请尝试关闭省电模式或极简/无图模式，更新系统 WebView，或换用系统浏览器 / Chrome 打开。</p>'
                 + '<p style="color:#7d7466;font-size:12.5px;word-break:break-all">' + msg + '</p>'
-                + '<p style="margin:18px 0 0"><a href="./classic.html" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#f0c27a;color:#2a1708;text-decoration:none;font-weight:700">打开经典版</a></p>'
+                + '<p style="margin:18px 0 0"><button type="button" onclick="location.reload()" style="display:inline-block;padding:10px 18px;border:0;border-radius:999px;background:#f0c27a;color:#2a1708;font-size:14px;font-weight:700;cursor:pointer">重新加载</button></p>'
                 + '</div>';
             document.body.appendChild(d);
         }
@@ -784,11 +810,22 @@ h1 { word-break: break-word; }
             const photos = particleSystem.filter(pt => pt.type === 'PHOTO');
             const first = photos[0];
             const focus = photos.find(pt => pt.mesh === STATE.focusTarget);
+            let visiblePhotos = 0, visibleFrames = 0;
+            photos.forEach(function (pt) {
+                if (pt.mesh && pt.mesh.visible) visiblePhotos++;
+                const fr = pt.mesh && pt.mesh.userData ? pt.mesh.userData.frame : null;
+                if (fr && fr.visible) visibleFrames++;
+            });
+            const frame = focus && focus.mesh && focus.mesh.userData ? focus.mesh.userData.frame : null;
             return {
                 bloomEnabled: !!(bloomPass && bloomPass.enabled),
                 treeBrightness: first && first.mesh && first.mesh.userData && first.mesh.userData.photoMat ? first.mesh.userData.photoMat.color.r : null,
                 focusBrightness: focus && focus.mesh && focus.mesh.userData && focus.mesh.userData.photoMat ? focus.mesh.userData.photoMat.color.r : null,
                 hasFocus: !!focus,
+                visiblePhotos: visiblePhotos,
+                visibleFrames: visibleFrames,
+                focusFrameVisible: frame ? !!frame.visible : null,
+                photoCount: photos.length,
                 mode: STATE.mode
             };
         };
@@ -1617,16 +1654,28 @@ h1 { word-break: break-word; }
             camera.position.set(0, 2, CONFIG.camera.z);
             fitCamera();
 
-            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+            // 部分手机浏览器在高性能/抗锯齿参数下拿不到 WebGL 上下文，逐级降级重试。
+            renderer = null;
+            const rendererOptions = [
+                { antialias: true, alpha: false, powerPreference: 'high-performance' },
+                { antialias: false, alpha: false, powerPreference: 'default' },
+                { antialias: false, alpha: false }
+            ];
+            let rendererError = null;
+            for (let ri = 0; ri < rendererOptions.length && !renderer; ri++) {
+                try { renderer = new THREE.WebGLRenderer(rendererOptions[ri]); }
+                catch (err) { rendererError = err; }
+            }
+            if (!renderer) throw rendererError || new Error('无法创建 WebGL 上下文');
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_MOBILE ? 1.6 : 2));
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2));
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 1.06;
             container.appendChild(renderer.domElement);
             renderer.domElement.addEventListener('webglcontextlost', function (ev) {
                 ev.preventDefault();
                 window.__threeFailed = 'WebGL context lost';
-                showFatal(new Error('图形上下文丢失，请刷新页面，或打开经典版'));
+                showFatal(new Error('图形上下文丢失，请刷新页面重试'));
             }, false);
 
             mainGroup = new THREE.Group();
@@ -1715,13 +1764,14 @@ h1 { word-break: break-word; }
             });
             const frame = new THREE.Mesh(frameGeo, frameMat);
             const photoGeo = new THREE.PlaneGeometry(baseW, baseH);
-            // 树上的照片压低一档亮度，只保留轻微星芒；打开照片时由查看器显示无曝光的原图。
-            const photoMat = new THREE.MeshBasicMaterial({ map: tex, fog: false, color: 0xc7c7c7 });
+            // 树上照片压低一档亮度、只留轻微星芒；聚焦时恢复原始亮度并关闭泛光。
+            const photoMat = new THREE.MeshBasicMaterial({ map: tex, fog: false, color: 0xc7c7c7, toneMapped: false });
             const photo = new THREE.Mesh(photoGeo, photoMat);
             photo.position.z = 0.03;
             const group = new THREE.Group();
             group.userData.photo = { src: src, aspect: aspect };
             group.userData.photoMat = photoMat;
+            group.userData.frame = frame;
             group.add(frame);
             group.add(photo);
             mainGroup.add(group);
@@ -1781,11 +1831,17 @@ h1 { word-break: break-word; }
                     }
                     this.mesh.visible = true;
                     if (age < 1) {
+                        if (mode === 'FOCUS' && this.mesh !== focusTargetMesh) {
+                            this.mesh.visible = false;
+                            if (this.mesh.userData && this.mesh.userData.frame) this.mesh.userData.frame.visible = false;
+                            return;
+                        }
                         const e = 1 - Math.pow(1 - Math.max(0, age), 3);
                         const p = this.photoFrom.clone().lerp(this.posTree, e);
                         p.y += Math.sin(e * Math.PI) * 1.8;
                         this.mesh.position.copy(p);
                         this.mesh.scale.setScalar(this.baseScale * (0.16 + 0.84 * e));
+                        if (this.mesh.userData && this.mesh.userData.frame) this.mesh.userData.frame.visible = mode !== 'FOCUS';
                         if (this.mesh.userData && this.mesh.userData.photoMat) {
                             this.mesh.userData.photoMat.color.setScalar(0.78 + 0.30 * (1 - e));
                         }
@@ -1793,6 +1849,8 @@ h1 { word-break: break-word; }
                     }
                 }
 
+                this.mesh.visible = true;
+                if (this.mesh.userData && this.mesh.userData.frame) this.mesh.userData.frame.visible = true;
                 let target = this.posTree;
                 let s = this.baseScale;
 
@@ -1809,10 +1867,13 @@ h1 { word-break: break-word; }
                         const invMatrix = new THREE.Matrix4().copy(mainGroup.matrixWorld).invert();
                         target = desiredWorldPos.applyMatrix4(invMatrix);
                         this.mesh.lookAt(camera.position);
+                        // 聚焦时只保留纯照片本体，去掉发光相框，避免照片看起来过曝。
+                        if (this.mesh.userData && this.mesh.userData.frame) this.mesh.userData.frame.visible = false;
                         s = 4.5;
                     } else {
-                        target = this.posScatter;
-                        s = this.baseScale * 2.0;
+                        // 专注看一张照片时，其他照片和相框都隐藏，画面更干净。
+                        this.mesh.visible = false;
+                        if (this.mesh.userData && this.mesh.userData.frame) this.mesh.userData.frame.visible = false;
                     }
                 } else {
                     this.mesh.rotation.x *= 0.95;
@@ -1847,9 +1908,10 @@ h1 { word-break: break-word; }
                 camera.aspect = window.innerWidth / window.innerHeight;
                 camera.updateProjectionMatrix();
                 fitCamera();
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2));
                 renderer.setSize(window.innerWidth, window.innerHeight);
                 composer.setSize(window.innerWidth, window.innerHeight);
-                TREE_UNIFORMS.uPixelRatio.value = Math.min(window.devicePixelRatio, IS_MOBILE ? 1.6 : 2);
+                TREE_UNIFORMS.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.5 : 2);
                 resizeFireworks();
             });
 
@@ -1858,7 +1920,7 @@ h1 { word-break: break-word; }
                 if (!STATE.interactionEnabled) return;
                 if (event.button !== undefined && event.button !== 0) return;
                 const target = event.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope, #xmas-viewer')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
                     return;
                 }
 
@@ -1877,20 +1939,16 @@ h1 { word-break: break-word; }
                         if (p) {
                             const photos = particleSystem.filter(pt => pt.type === 'PHOTO');
                             const idx = photos.indexOf(p);
-                            if (window.XmasOpenPhoto) {
-                                window.XmasOpenPhoto(idx >= 0 ? idx : 0);
-                            } else {
-                                STATE.mode = 'FOCUS';
-                                STATE.focusTarget = p.mesh;
-                                STATE.photoIndex = idx;
-                            }
+                            STATE.hasExpandedOnce = true;
+                            STATE.mode = 'FOCUS';
+                            STATE.focusTarget = p.mesh;
+                            STATE.photoIndex = idx;
                         }
                     } else {
                         changeState('TREE');
                     }
                 } else if (STATE.mode === 'FOCUS') {
-                    if (window.XmasOpenPhoto && STATE.photoIndex >= 0) window.XmasOpenPhoto(STATE.photoIndex);
-                    else changeState('SCATTER');
+                    changeState('SCATTER');
                 }
             };
             let lastTouchAt = 0;
@@ -1900,6 +1958,8 @@ h1 { word-break: break-word; }
             });
             window.addEventListener('touchstart', (e) => {
                 if (!e.touches || !e.touches[0]) return;
+                // 双指/多指触摸只处理一次，避免第二根手指把刚进入的 FOCUS 又切回 SCATTER。
+                if (e.touches.length > 1) return;
                 if (INTRO.running) {
                     lastTouchAt = Date.now();
                     if (e.cancelable) e.preventDefault();
@@ -1908,7 +1968,7 @@ h1 { word-break: break-word; }
                 }
                 if (!STATE.interactionEnabled) return;
                 const target = e.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope, #xmas-viewer')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
                     return;
                 }
                 lastTouchAt = Date.now();
@@ -1942,7 +2002,6 @@ h1 { word-break: break-word; }
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
         }
         document.addEventListener('keydown', function (e) {
-            if (window.__xmasViewerOpen) return;
             if (e.key && e.key.toLowerCase() === 'd') { diagVisible = !diagVisible; updateDiag(); }
         });
 
@@ -1957,17 +2016,20 @@ h1 { word-break: break-word; }
                 DIAG.model = '手势库加载失败（不影响观赏）';
                 DIAG.err = String(e && e.message ? e.message : e);
                 updateDiag();
-                return;
+                return false;
             }
             video = document.getElementById('webcam');
             webcamCanvas = document.getElementById('webcam-preview');
             webcamCtx = webcamCanvas.getContext('2d');
             webcamCanvas.width = 160; webcamCanvas.height = 120;
 
-            video.srcObject = existingStream;
+            video.playsInline = true;
+            video.setAttribute('playsinline', '');
             video.muted = true;
+            video.srcObject = existingStream;
             video.play().catch(function () {});
             video.addEventListener("loadeddata", startPredict);
+            video.addEventListener("playing", startPredict);
             if (video.readyState >= 2) startPredict();
 
             try {
@@ -1976,7 +2038,10 @@ h1 { word-break: break-word; }
                 const makeOpts = function (delegate) {
                     return {
                         baseOptions: { modelAssetPath: './vendor/hand_landmarker.task', delegate: delegate },
-                        runningMode: "VIDEO", numHands: 1
+                        runningMode: "VIDEO", numHands: 1,
+                        minHandDetectionConfidence: 0.45,
+                        minHandPresenceConfidence: 0.45,
+                        minTrackingConfidence: 0.45
                     };
                 };
                 try {
@@ -1988,21 +2053,25 @@ h1 { word-break: break-word; }
                     DIAG.model = 'CPU 就绪（GPU 不可用）';
                 }
                 updateDiag();
+                return true;
             } catch (initErr) {
                 DIAG.model = '加载失败';
                 DIAG.err = String((initErr && initErr.message) ? initErr.message : initErr);
                 console.error("MediaPipe init failed:", initErr);
                 updateDiag();
+                return false;
             }
         };
 
         let lastVideoTime = -1;
+        let lastDetectAt = 0;
+        let lastDetectTs = 0;
         let predictRunning = false;
         let gestureStable = null, gestureFrames = 0, gestureLatched = null;
         let gestureLastActionAt = 0;
         let pinchHeld = false;
-        const GESTURE_STABLE_FRAMES = 4;
-        const GESTURE_COOLDOWN_MS = 700;
+        const GESTURE_STABLE_FRAMES = 3;
+        const GESTURE_COOLDOWN_MS = 500;
         const GESTURE_LABELS = { SCATTER: '张手 · 散开', TREE: '握拳 · 聚拢', FOCUS: '捏合 · 看照片' };
 
         function startPredict() {
@@ -2011,39 +2080,45 @@ h1 { word-break: break-word; }
             predictWebcam();
         }
 
-        // 以手腕到中指根部的掌长做归一化；x/z 按画面宽高比校正，避免横竖屏拉伸误判。
-        // 手指伸直时 MCP-PIP-TIP 接近 180°，握拳时明显小于 140°；比单纯比较指尖到手腕的距离更稳。
+        // 用 2D 归一化关键点（x 乘画幅比例统一 x/y 单位）：实测对真实手部照片比 3D worldLandmarks 稳定，
+        // 世界坐标在抬掌/捏合时深度漂移明显；关节角用 MCP-PIP-TIP，捏合距离用掌长归一化。
         function classifyGesture(lm, aspect) {
             const a = aspect || ((video && video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 4 / 3);
-            const pts = lm.map(function (p) { return { x: p.x * a, y: p.y, z: (p.z || 0) * a }; });
-            const d = function (i, j) { return Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y, pts[i].z - pts[j].z); };
+            const pts = (lm || []).map(function (p) {
+                return { x: p.x * a, y: p.y, z: 0 };
+            });
+            if (pts.length < 21) return { extended: 0, curled: 0, angles: [0,0,0,0], palm: 0, pinch: 9, indexOpen: false, gesture: null };
+            const d = function (i, j) { return Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y); };
             const palm = Math.max(d(0, 9), 1e-5);
-            function fingerExtended(mcp, pip, tip) {
-                const v1x = pts[mcp].x - pts[pip].x, v1y = pts[mcp].y - pts[pip].y, v1z = pts[mcp].z - pts[pip].z;
-                const v2x = pts[tip].x - pts[pip].x, v2y = pts[tip].y - pts[pip].y, v2z = pts[tip].z - pts[pip].z;
-                const len1 = Math.hypot(v1x, v1y, v1z), len2 = Math.hypot(v2x, v2y, v2z);
-                if (len1 < 1e-5 || len2 < 1e-5) return false;
-                const cos = (v1x * v2x + v1y * v2y + v1z * v2z) / (len1 * len2);
-                const far = d(tip, 0) > d(pip, 0) * 1.10;
-                return cos < -0.70 && far;
+            function jointAngle(mcp, pip, tip) {
+                const v1x = pts[mcp].x - pts[pip].x, v1y = pts[mcp].y - pts[pip].y;
+                const v2x = pts[tip].x - pts[pip].x, v2y = pts[tip].y - pts[pip].y;
+                const len1 = Math.hypot(v1x, v1y), len2 = Math.hypot(v2x, v2y);
+                if (len1 < 1e-6 || len2 < 1e-6) return 0;
+                let cos = (v1x * v2x + v1y * v2y) / (len1 * len2);
+                cos = Math.max(-1, Math.min(1, cos));
+                return Math.acos(cos) * 180 / Math.PI;
             }
-            const fingers = [
-                fingerExtended(5, 6, 8),
-                fingerExtended(9, 10, 12),
-                fingerExtended(13, 14, 16),
-                fingerExtended(17, 18, 20)
+            const angles = [
+                jointAngle(5, 6, 8),
+                jointAngle(9, 10, 12),
+                jointAngle(13, 14, 16),
+                jointAngle(17, 18, 20)
             ];
+            const fingers = angles.map(function (ang) { return ang > 145; });
             const extended = fingers.filter(Boolean).length;
-            // 捏合时食指可能略有弯曲，不能要求 PIP 完全伸直；只要指尖明显远离手腕即可。
-            const indexOpen = d(8, 0) > d(5, 0) * 1.05;
+            const curled = angles.filter(function (ang) { return ang < 115; }).length;
+            // 真实照片标定：OK 捏合的食指 PIP 角约 86°–120°，握拳约 8°–54°，摊开的手约 149°+。
+            // 限定在 80°–140° 之间，既不会把握拳/蜷手误判成捏合，也兼容食指略弯的捏合。
+            const indexOpen = angles[0] > 80 && angles[0] < 140;
             const pinch = d(4, 8) / palm;
-            // 捏合滞回：进入 <0.28、松开 >0.44，避免拇指/食指边界抖动。
-            pinchHeld = pinch < (pinchHeld ? 0.44 : 0.28) && indexOpen;
+            // 捏合滞回：进入 <0.30、保持 <0.42、松开 >0.42。
+            pinchHeld = pinch < (pinchHeld ? 0.42 : 0.30) && indexOpen;
             let gesture = null;
             if (pinchHeld) gesture = 'FOCUS';
-            else if (extended >= 4) gesture = 'SCATTER';
-            else if (extended <= 1) gesture = 'TREE';
-            return { extended: extended, palm: palm, pinch: pinch, indexOpen: indexOpen, gesture: gesture };
+            else if (extended >= 3) gesture = 'SCATTER';
+            else if (extended === 0 && curled >= 3) gesture = 'TREE';
+            return { extended: extended, curled: curled, angles: angles, palm: palm, pinch: pinch, indexOpen: indexOpen, gesture: gesture, world: false };
         }
 
         function drawWebcamPreview(lm, gesture) {
@@ -2090,10 +2165,9 @@ h1 { word-break: break-word; }
             pinchHeld = false;
         }
 
-        // 逐帧防抖 + 触发锁存：同一个手势不松开不会重复触发，动作间隔至少 700ms。
+        // 逐帧防抖 + 触发锁存：同一个手势不松开不会重复触发，动作间隔至少 500ms。
         function handleGesture(gesture, now) {
             if (!STATE.interactionEnabled) return;
-            if (window.__xmasViewerOpen) return;
             if (gesture !== gestureStable) {
                 gestureStable = gesture;
                 gestureFrames = gesture ? 1 : 0;
@@ -2111,13 +2185,20 @@ h1 { word-break: break-word; }
             } else if (gesture === 'FOCUS') {
                 const photos = particleSystem.filter(function (p) { return p.type === 'PHOTO'; });
                 if (photos.length > 0) {
+                    STATE.hasExpandedOnce = true;
                     STATE.mode = 'FOCUS';
                     STATE.photoIndex = (STATE.photoIndex + 1) % photos.length;
                     STATE.focusTarget = photos[STATE.photoIndex].mesh;
                     acted = true;
                     message = '手势：聚焦第 ' + (STATE.photoIndex + 1) + ' 张照片';
                 } else {
-                    message = '还没有照片，点「+ 照片」挂上后再捏合';
+                    // 没有照片时不锁存、不进入冷却；挂上照片后保持捏合即可直接聚焦。
+                    // toast 做 2.5 秒节流，避免逐帧刷屏。
+                    if (!window.__xmasFocusToastAt || now - window.__xmasFocusToastAt > 2500) {
+                        window.__xmasFocusToastAt = now;
+                        if (window.XmasToast) window.XmasToast('还没有照片，点「+ 照片」挂上后再捏合');
+                    }
+                    return;
                 }
             }
             gestureLatched = gesture;
@@ -2127,20 +2208,25 @@ h1 { word-break: break-word; }
             }
         }
 
-        window.__xmasGestureClassify = function (lm, aspect) { pinchHeld = false; return classifyGesture(lm, aspect); };
+        window.__xmasGestureClassify = function (lm, aspect, world) { pinchHeld = false; return classifyGesture(lm, aspect, world); };
         window.__xmasGestureHandle = handleGesture;
         window.__xmasGestureReset = resetGestureTracking;
 
         async function predictWebcam() {
             try {
-                if (video && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+                const now = performance.now();
+                // 约 20fps 检测，避免在手机上每个显示帧都阻塞主线程；只处理新的摄像头帧。
+                if (video && video.readyState >= 2 && video.currentTime !== lastVideoTime && now - lastDetectAt >= 45) {
                     lastVideoTime = video.currentTime;
+                    lastDetectAt = now;
                     if (handLandmarker) {
-                        const result = handLandmarker.detectForVideo(video, performance.now());
+                        const ts = Math.max(now, lastDetectTs + 1);
+                        lastDetectTs = ts;
+                        const result = handLandmarker.detectForVideo(video, ts);
                         const hits = (result && result.landmarks) ? result.landmarks : [];
                         if (hits.length > 0) {
                             const lm = hits[0];
-                            const g = classifyGesture(lm);
+                            const g = classifyGesture(lm, (video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 4 / 3);
                             DIAG.hand = true; DIAG.ext = g.extended; DIAG.pinch = g.pinch.toFixed(2);
                             DIAG.gesture = g.gesture ? GESTURE_LABELS[g.gesture] : '未识别';
                             STATE.hand.detected = true;
@@ -2172,6 +2258,7 @@ h1 { word-break: break-word; }
         // ---------- 主循环 ----------
         function animate() {
             requestAnimationFrame(animate);
+            if (window.__threeFailed) return;
             const dt = Math.min(clock.getDelta(), 0.05);
             const t = clock.elapsedTime;
 
@@ -2279,32 +2366,48 @@ h1 { word-break: break-word; }
             composer.render();
         }
 
-        window.addEventListener('xmas:viewer-closed', function () {
-            if (STATE.mode === 'FOCUS') changeState('SCATTER');
-        });
     </script>
-    <!-- 3D 模块看门狗：老系统不支持 ES Module / importmap 时会静默失败，这里兜底提示 -->
+    <!-- 独立于模块脚本的可见错误层：即使 module 整体加载失败也能显示，不再黑屏或跳旧版 -->
     <script>
+    window.__xmasShowFatal = function (message) {
+        if (document.getElementById('xmas-fatal')) return;
+        try {
+            var d = document.createElement('div');
+            d.id = 'xmas-fatal';
+            d.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0b0805;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
+            var card = document.createElement('div');
+            card.style.cssText = 'max-width:560px;padding:28px 30px;border-radius:14px;border:1px solid rgba(240,200,130,.3);background:rgba(24,17,10,.95);color:#a99f8d;font-size:14px;line-height:1.9;';
+            var title = document.createElement('div');
+            title.textContent = '三维引擎启动失败';
+            title.style.cssText = 'color:#f3e6cd;font-size:19px;margin-bottom:12px;';
+            var p1 = document.createElement('p');
+            p1.textContent = '请先刷新页面重试。如果仍然失败，请尝试关闭省电模式或极简/无图模式，更新系统 WebView，或换用系统浏览器 / Chrome 打开。';
+            var p2 = document.createElement('p');
+            p2.style.cssText = 'color:#7d7466;font-size:12.5px;word-break:break-all;';
+            p2.textContent = String(message || '');
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = '重新加载';
+            btn.style.cssText = 'margin-top:14px;display:inline-block;padding:10px 18px;border:0;border-radius:999px;background:#f0c27a;color:#2a1708;font-size:14px;font-weight:700;cursor:pointer;';
+            btn.onclick = function () { location.reload(); };
+            card.appendChild(title); card.appendChild(p1); card.appendChild(p2); card.appendChild(btn);
+            d.appendChild(card);
+            document.body.appendChild(d);
+            var loader = document.getElementById('system-loader');
+            if (loader) loader.style.display = 'none';
+            var fade = document.getElementById('fade-in');
+            if (fade) fade.classList.add('gone');
+        } catch (e) {}
+    };
     (function () {
-        var shown = null, ticks = 0;
+        var ticks = 0;
         var timer = setInterval(function () {
             ticks++;
-            if (window.startThreeEngine || window.__threeFailed) {
-                if (shown) { shown.remove(); shown = null; }
+            if (window.startThreeEngine || window.__threeFailed) { clearInterval(timer); return; }
+            if (ticks >= 40) {
+                // 超时仍没有引擎：显示可见错误（onload 已覆盖模块解析失败，这里覆盖模块加载卡住）。
+                if (window.__xmasShowFatal) window.__xmasShowFatal('三维引擎加载超时，请检查网络后刷新重试。');
                 clearInterval(timer);
-                return;
-            }
-            if (ticks >= 16 && !shown) {
-                shown = document.createElement('div');
-                shown.style.cssText = 'position:fixed;inset:0;z-index:99998;display:flex;align-items:center;justify-content:center;background:#0b0805;padding:24px;font-family:"Microsoft YaHei",system-ui,sans-serif;';
-                shown.innerHTML = '<div style="max-width:520px;padding:30px 32px;border-radius:14px;border:1px solid rgba(240,200,130,.3);background:rgba(24,17,10,.94);color:#a99f8d;font-size:14px;line-height:1.95">'
-                    + '<div style="color:#f3e6cd;font-size:19px;margin-bottom:14px">三维引擎没有启动</div>'
-                    + '<p>页面已经加载，但浏览器没能运行 3D 模块。最常见的原因是<b style="color:#e8d9bd">系统或微信版本过旧</b>，不支持 ES Module 或 WebGL。</p>'
-                    + '<p>建议：<b style="color:#e8d9bd">用 Safari 打开这个网址</b>，或把 iOS 升到 15 以上、微信更新到最新版。</p>'
-                    + '<p style="color:#7d7466;font-size:12.5px;margin-bottom:0">如果仍然不行，请截图发我，我按机型再适配。</p>'
-                    + '<p style="margin:16px 0 0"><a href="./classic.html" style="display:inline-block;padding:10px 18px;border-radius:999px;background:#f0c27a;color:#2a1708;text-decoration:none;font-weight:700">打开经典版</a></p>'
-                    + '</div>';
-                document.body.appendChild(shown);
             }
         }, 500);
     })();

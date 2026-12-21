@@ -1,5 +1,5 @@
 // 合并版构建：starlit dream-gold 主场景 + 现有火漆信封/长信 + 手机操作栏
-// 输出 public/index.html（单页全部内联接线）、vendor/、classic.html（旧 Octy 经典页）、licenses/、.nojekyll
+// 输出 public/index.html（单页全部内联接线）、vendor/、assets/、licenses/、.nojekyll（不再输出经典版）
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -89,25 +89,25 @@ for (const [label, needle] of [
   ['照片输入', 'id="live-photo-input"'],
   ['祝福语弹窗', 'id="xmas-modal"'],
   ['摄像头预览', 'id="webcam-preview"'],
-  ['经典版链接', './classic.html'],
+  ['开场动画', 'xmas-intro'],
   ['默认音乐', './assets/last-christmas.mp3'],
 ]) {
   if (!page.includes(needle)) throw new Error(`缺少 ${label}：${needle}`);
 }
-for (const [label, needle] of [['旧返回按钮', 'id="back-menu"'], ['旧初始化按钮', 'id="init-btn"'], ['未替换占位符', '{{']]) {
+for (const [label, needle] of [
+  ['旧返回按钮', 'id="back-menu"'],
+  ['旧初始化按钮', 'id="init-btn"'],
+  ['未替换占位符', '{{'],
+  ['经典版链接', 'classic.html'],
+  ['经典版文案', '经典版'],
+  ['旧照片查看器', 'xmas-viewer'],
+  ['自动跳转经典版', "location.replace('./classic"],
+]) {
   if (page.includes(needle)) throw new Error(`仍包含 ${label}：${needle}`);
 }
 writeFileSync(join(OUT, 'index.html'), page);
 
-// 4) 旧版经典页（离线单文件）保留为兜底：classic.html
-const classicSource = join(root, '..', 'xmas', 'public', 'offline.html');
-if (!existsSync(classicSource)) throw new Error('找不到旧版 xmas/public/offline.html，先构建旧版经典页');
-let classic = read(classicSource);
-classic = classic.split('./offline.html').join('./classic.html');
-writeFileSync(join(OUT, 'classic.html'), classic);
-
 const indexSize = statSync(join(OUT, 'index.html')).size;
-const classicSize = statSync(join(OUT, 'classic.html')).size;
 import { readdirSync } from 'node:fs';
 let files = 0, total = 0;
 (function walk(dir) {
@@ -119,6 +119,5 @@ let files = 0, total = 0;
 })(OUT);
 
 console.log(`构建完成：public/index.html ${indexSize} 字节（${mb(page)}）`);
-console.log(`classic.html ${classicSize} 字节（${mb(classic)}）`);
 console.log(`public 共 ${files} 个文件，${(total / 1024 / 1024).toFixed(2)} MB`);
 console.log('vendor / licenses 已复制，.nojekyll 已写入');

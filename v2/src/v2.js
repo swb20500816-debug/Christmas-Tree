@@ -70,12 +70,6 @@
   }
   function syncMenuTexts() {
     if (!menu) return;
-    var galleryAction = menu.querySelector('[data-xmas-action="gallery"]');
-    if (galleryAction) {
-      var n = 0;
-      try { n = window.__xmasGetPhotos ? window.__xmasGetPhotos().length : 0; } catch (e) {}
-      galleryAction.textContent = n ? ('浏览照片（' + n + ' 张）') : '浏览照片';
-    }
     syncCameraPreviewText();
     if (typeof syncCameraMenuItem === 'function') syncCameraMenuItem();
   }
@@ -156,200 +150,6 @@
       }
     });
   }
-
-  /* ---------- 4.5 照片浏览器：干净原图、缩略图、滑动/键盘、自动播放 ---------- */
-  var viewer = document.getElementById('xmas-viewer');
-  var viewerStage = document.getElementById('xmas-viewer-stage');
-  var viewerImg = document.getElementById('xmas-viewer-img');
-  var viewerCount = document.getElementById('xmas-viewer-count');
-  var viewerThumbs = document.getElementById('xmas-viewer-thumbs');
-  var viewerPrev = document.getElementById('xmas-viewer-prev');
-  var viewerNext = document.getElementById('xmas-viewer-next');
-  var viewerClose = document.getElementById('xmas-viewer-close');
-  var viewerPlay = document.getElementById('xmas-viewer-play');
-  var viewerIndex = 0;
-  var viewerPhotos = [];
-  var viewerAutoplay = false;
-  var viewerTimer = 0;
-  var viewerLastFocus = null;
-  var viewerThumbNodes = [];
-
-  function viewerPhotosNow() {
-    if (window.__xmasGetPhotos) {
-      try { return window.__xmasGetPhotos() || []; } catch (e) {}
-    }
-    return [];
-  }
-  function clampViewerIndex(i) {
-    if (!viewerPhotos.length) return 0;
-    var n = i % viewerPhotos.length;
-    return n < 0 ? n + viewerPhotos.length : n;
-  }
-  function buildViewerThumbs() {
-    if (!viewerThumbs) return;
-    viewerThumbs.innerHTML = '';
-    viewerThumbNodes = [];
-    if (viewerPhotos.length <= 1) { viewerThumbs.hidden = true; return; }
-    viewerThumbs.hidden = false;
-    for (var i = 0; i < viewerPhotos.length; i++) {
-      (function (idx) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'xmas-viewer-thumb';
-        b.setAttribute('aria-label', '第 ' + (idx + 1) + ' 张照片');
-        var im = document.createElement('img');
-        im.src = viewerPhotos[idx].src;
-        im.alt = '';
-        b.appendChild(im);
-        b.addEventListener('click', function (e) { e.stopPropagation(); showViewerPhoto(idx, true); });
-        viewerThumbs.appendChild(b);
-        viewerThumbNodes.push(b);
-      })(i);
-    }
-  }
-  function centerViewerThumb() {
-    var b = viewerThumbNodes[viewerIndex];
-    if (!b || !viewerThumbs) return;
-    try {
-      var targetLeft = b.offsetLeft - (viewerThumbs.clientWidth - b.offsetWidth) / 2;
-      viewerThumbs.scrollLeft = Math.max(0, targetLeft);
-    } catch (e) {}
-  }
-  function syncViewerAutoplay() {
-    if (!viewerPlay) return;
-    viewerPlay.textContent = viewerAutoplay ? '⏸ 暂停播放' : '▶ 自动播放';
-    viewerPlay.setAttribute('aria-pressed', viewerAutoplay ? 'true' : 'false');
-  }
-  function clearViewerTimer() {
-    if (viewerTimer) { clearInterval(viewerTimer); viewerTimer = 0; }
-  }
-  function scheduleViewerAutoplay() {
-    clearViewerTimer();
-    if (!viewerAutoplay || viewerPhotos.length < 2) return;
-    viewerTimer = setInterval(function () {
-      if (!viewer || viewer.hidden) return;
-      showViewerPhoto(viewerIndex + 1, true);
-    }, 4200);
-  }
-  function showViewerPhoto(index, fromUser) {
-    if (!viewer || !viewerPhotos.length) return;
-    viewerIndex = clampViewerIndex(index);
-    var photo = viewerPhotos[viewerIndex];
-    if (viewerImg && photo && photo.src) viewerImg.src = photo.src;
-    if (viewerImg) viewerImg.alt = '照片 ' + (viewerIndex + 1) + ' / ' + viewerPhotos.length;
-    if (viewerCount) viewerCount.textContent = (viewerIndex + 1) + ' / ' + viewerPhotos.length;
-    for (var i = 0; i < viewerThumbNodes.length; i++) {
-      var active = i === viewerIndex;
-      viewerThumbNodes[i].classList.toggle('active', active);
-      if (active) viewerThumbNodes[i].setAttribute('aria-current', 'true');
-      else viewerThumbNodes[i].removeAttribute('aria-current');
-    }
-    if (viewerPrev) viewerPrev.disabled = viewerPhotos.length <= 1;
-    if (viewerNext) viewerNext.disabled = viewerPhotos.length <= 1;
-    centerViewerThumb();
-    if (fromUser) scheduleViewerAutoplay();
-  }
-  function openViewer(index) {
-    if (!viewer) return false;
-    viewerPhotos = viewerPhotosNow();
-    if (!viewerPhotos.length) { toast('还没有照片，点「＋ 照片」挂上后再浏览'); return false; }
-    viewerLastFocus = document.activeElement;
-    viewer.hidden = false;
-    window.__xmasViewerOpen = true;
-    docEl.classList.add('xmas-viewer-open');
-    setMenu(false);
-    buildViewerThumbs();
-    viewerAutoplay = false;
-    syncViewerAutoplay();
-    scheduleViewerAutoplay();
-    showViewerPhoto(clampViewerIndex(index || 0), false);
-    if (viewerClose) setTimeout(function () { try { viewerClose.focus(); } catch (e) {} }, 40);
-    return true;
-  }
-  function closeViewer() {
-    if (!viewer || viewer.hidden) return;
-    viewer.hidden = true;
-    window.__xmasViewerOpen = false;
-    docEl.classList.remove('xmas-viewer-open');
-    viewerAutoplay = false;
-    clearViewerTimer();
-    syncViewerAutoplay();
-    if (viewerImg) { try { viewerImg.removeAttribute('src'); } catch (e) {} }
-    try {
-      window.dispatchEvent(new CustomEvent('xmas:viewer-closed'));
-    } catch (e) {
-      try {
-        var ev = document.createEvent('Event');
-        ev.initEvent('xmas:viewer-closed', false, false);
-        window.dispatchEvent(ev);
-      } catch (e2) {}
-    }
-    if (viewerLastFocus && viewerLastFocus.focus) { try { viewerLastFocus.focus(); } catch (e) {} }
-  }
-  window.__xmasViewerOpen = false;
-  window.XmasOpenPhoto = function (index) { return openViewer(index); };
-  window.__xmasViewerState = function () {
-    return {
-      open: !!(viewer && !viewer.hidden),
-      index: viewerIndex,
-      total: viewerPhotos.length,
-      autoplay: viewerAutoplay,
-      count: viewerCount ? viewerCount.textContent : '',
-      imgWidth: viewerImg ? viewerImg.naturalWidth : 0,
-      imgHeight: viewerImg ? viewerImg.naturalHeight : 0,
-      filter: viewerImg && window.getComputedStyle ? window.getComputedStyle(viewerImg).filter : ''
-    };
-  };
-  window.__xmasViewerNext = function () { showViewerPhoto(viewerIndex + 1, true); };
-  window.__xmasViewerPrev = function () { showViewerPhoto(viewerIndex - 1, true); };
-  window.__xmasCloseViewer = closeViewer;
-  if (viewer) {
-    if (viewerClose) viewerClose.addEventListener('click', closeViewer);
-    if (viewerPrev) viewerPrev.addEventListener('click', function (e) { e.stopPropagation(); showViewerPhoto(viewerIndex - 1, true); });
-    if (viewerNext) viewerNext.addEventListener('click', function (e) { e.stopPropagation(); showViewerPhoto(viewerIndex + 1, true); });
-    if (viewerPlay) viewerPlay.addEventListener('click', function (e) {
-      e.stopPropagation();
-      if (viewerPhotos.length < 2) { toast('只有一张照片时不需要自动播放'); return; }
-      viewerAutoplay = !viewerAutoplay;
-      syncViewerAutoplay();
-      scheduleViewerAutoplay();
-      toast(viewerAutoplay ? '自动播放已开启（每 4 秒切换）' : '自动播放已暂停');
-    });
-    viewer.addEventListener('click', function (e) {
-      if (e.target === viewer || e.target === viewerStage) closeViewer();
-    });
-    var vStartX = 0, vStartY = 0, vTouching = false;
-    if (viewerStage) {
-      viewerStage.addEventListener('touchstart', function (e) {
-        if (!e.touches || !e.touches[0]) return;
-        vTouching = true;
-        vStartX = e.touches[0].clientX;
-        vStartY = e.touches[0].clientY;
-      }, { passive: true });
-      viewerStage.addEventListener('touchend', function (e) {
-        if (!vTouching) return;
-        vTouching = false;
-        var t = e.changedTouches && e.changedTouches[0];
-        if (!t) return;
-        var dx = t.clientX - vStartX, dy = t.clientY - vStartY;
-        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-          showViewerPhoto(viewerIndex + (dx < 0 ? 1 : -1), true);
-        } else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.15) {
-          closeViewer();
-        }
-      }, { passive: true });
-    }
-  }
-  window.addEventListener('keydown', function (e) {
-    if (!window.__xmasViewerOpen) return;
-    var k = e.key;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closeViewer(); return; }
-    if (k === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); showViewerPhoto(viewerIndex - 1, true); return; }
-    if (k === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); showViewerPhoto(viewerIndex + 1, true); return; }
-    if (k === ' ' || k === 'Spacebar') { e.preventDefault(); e.stopPropagation(); if (viewerPlay) viewerPlay.click(); return; }
-    e.stopPropagation();
-  }, true);
 
   /* ---------- 5. 编辑祝福语弹窗 ---------- */
   var modal = document.getElementById('xmas-modal');
@@ -440,8 +240,7 @@
       if (!actionEl) return;
       var action = actionEl.getAttribute('data-xmas-action');
       setMenu(false);
-      if (action === 'gallery') openViewer(0);
-      else if (action === 'edit-greeting') openGreetingModal();
+      if (action === 'edit-greeting') openGreetingModal();
       else if (action === 'music') { var mi = document.getElementById('live-music-input'); if (mi) mi.click(); }
       else if (action === 'camera') enableCameraFromMenu();
       else if (action === 'camera-preview') toggleCameraPreview();
@@ -451,7 +250,6 @@
   }
   window.addEventListener('keydown', function (e) {
     if (e.defaultPrevented) return;
-    if (window.__xmasViewerOpen) return;
     var tag = (e.target && e.target.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.key === 'Escape') {
