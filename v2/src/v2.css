@@ -5,6 +5,23 @@ body { -webkit-tap-highlight-color: transparent; }
 #canvas-container { touch-action: none; }
 #ui-layer { padding-top: max(4.5vh, calc(env(safe-area-inset-top) + 10px)); }
 #ui-layer h1 { max-width: 94vw; overflow-wrap: anywhere; line-height: 1.15; }
+.xmas-eyebrow {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+  font: 500 10px/1 'Cinzel', Georgia, 'Times New Roman', serif;
+  letter-spacing: .42em; text-transform: uppercase; white-space: nowrap;
+  color: rgba(255, 224, 166, .72);
+  text-shadow: 0 0 18px rgba(255, 196, 96, .35);
+  pointer-events: none;
+}
+.xmas-eyebrow::before, .xmas-eyebrow::after {
+  content: ''; width: 34px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(240, 194, 122, .62));
+}
+.xmas-eyebrow::after { background: linear-gradient(90deg, rgba(240, 194, 122, .62), transparent); }
+@media (max-width: 640px) {
+  .xmas-eyebrow { font-size: 9px; letter-spacing: .32em; gap: 8px; margin-bottom: 8px; }
+  .xmas-eyebrow::before, .xmas-eyebrow::after { width: 20px; }
+}
 #fireworks-canvas { pointer-events: none; }
 #diag { display: none; }
 
@@ -205,6 +222,15 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
   box-shadow: 0 30px 90px rgba(0, 0, 0, .65);
 }
 .setup-title { margin: 0 0 4px; font: 500 22px/1.4 Georgia, 'Times New Roman', serif; letter-spacing: .16em; color: #f0cb92; text-align: center; }
+.setup-title::before {
+  content: '✦'; display: block; margin-bottom: 4px;
+  font-size: 11px; line-height: 1; letter-spacing: 0; color: rgba(240, 194, 122, .78);
+  text-shadow: 0 0 16px rgba(255, 196, 96, .55);
+}
+.setup-container {
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .55), 0 0 80px rgba(255, 190, 110, .12),
+    inset 0 1px 0 rgba(255, 236, 196, .08);
+}
 .setup-sub { margin: 0 0 18px; }
 .setup-music-note {
   margin: 4px 0 14px; padding: 10px 12px; border-radius: 12px;
@@ -271,3 +297,10 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
   opacity: 0;
   pointer-events: none;
 }
+
+/* 开场动画期间隐去标题、操作栏、菜单与摄像头小窗，动画结束后淡入 */
+#ui-layer { transition: opacity .55s ease; }
+html.xmas-intro #ui-layer,
+html.xmas-intro #xmas-dock,
+html.xmas-intro #xmas-menu,
+html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !important; }
