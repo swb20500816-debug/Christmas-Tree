@@ -6,9 +6,11 @@
 </div>
 
 <div id="xmas-menu" role="menu" aria-label="更多设置" hidden>
+  <button type="button" role="menuitem" data-xmas-action="gallery">浏览照片</button>
   <button type="button" role="menuitem" data-xmas-action="edit-greeting">编辑祝福语</button>
   <button type="button" role="menuitem" data-xmas-action="music">选择背景音乐</button>
   <button type="button" role="menuitem" data-xmas-action="camera">开启摄像头手势</button>
+  <button type="button" role="menuitem" data-xmas-action="camera-preview">隐藏摄像头预览</button>
   <button type="button" role="menuitem" data-xmas-action="fullscreen">全屏显示</button>
   <button type="button" role="menuitem" data-xmas-action="hide">隐藏界面</button>
   <a role="menuitem" href="./classic.html">经典版（兼容模式）</a>
@@ -26,7 +28,35 @@
   </div>
 </div>
 
+<!-- 干净照片浏览器：无泛光、无曝光叠加；支持滑动、缩略图、键盘与自动播放 -->
+<div id="xmas-viewer" hidden role="dialog" aria-modal="true" aria-label="浏览照片">
+  <div id="xmas-viewer-stage">
+    <img id="xmas-viewer-img" alt="">
+    <div id="xmas-viewer-top">
+      <span id="xmas-viewer-count" aria-live="polite">1 / 1</span>
+      <button type="button" id="xmas-viewer-play" aria-pressed="false">▶ 自动播放</button>
+    </div>
+    <button type="button" id="xmas-viewer-close" aria-label="关闭照片浏览">×</button>
+    <button type="button" id="xmas-viewer-prev" aria-label="上一张照片">‹</button>
+    <button type="button" id="xmas-viewer-next" aria-label="下一张照片">›</button>
+  </div>
+  <div id="xmas-viewer-bottom">
+    <div id="xmas-viewer-thumbs" aria-label="照片缩略图"></div>
+    <p id="xmas-viewer-hint">左右滑动或点缩略图切换 · 点空白处关闭</p>
+  </div>
+</div>
+
 <button type="button" id="xmas-restore" aria-label="显示界面">显示界面</button>
 <div id="xmas-toast" role="status" aria-live="polite"></div>
 <input type="file" id="live-photo-input" class="xmas-file-input" accept="image/*" multiple tabindex="-1" aria-hidden="true">
 <input type="file" id="live-music-input" class="xmas-file-input" accept="audio/*" tabindex="-1" aria-hidden="true">
+<script>
+/* 旧版 Safari / 旧内核兜底：不支持现代模块语法时先转到经典圣诞树页 */
+(function () {
+  try {
+    new Function('var a = {}; a?.b; var c = a ?? 1; var d; d ??= 2; class K { #x = 1; m() { return this.#x; } }');
+  } catch (e) {
+    try { location.replace(new URL('./classic.html', location.href).href); } catch (e2) {}
+  }
+})();
+</script>

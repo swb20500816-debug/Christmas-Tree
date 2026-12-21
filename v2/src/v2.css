@@ -1,6 +1,7 @@
 /* 合并版覆盖层：操作栏 / 菜单 / 弹窗 / 提示 / 设置页 / 安全区；配合 starlit dream-gold 主场景 */
 :root { color-scheme: dark; --xmas-gold: #f0c27a; --xmas-cream: #f6ead6; }
-html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+body { -webkit-tap-highlight-color: transparent; }
 #canvas-container { touch-action: none; }
 #ui-layer { padding-top: max(4.5vh, calc(env(safe-area-inset-top) + 10px)); }
 #ui-layer h1 { max-width: 94vw; overflow-wrap: anywhere; line-height: 1.15; }
@@ -54,7 +55,7 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 
 /* 编辑祝福语弹窗 */
 #xmas-modal {
-  position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
   padding: 22px; background: rgba(3, 2, 1, .74);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
@@ -95,6 +96,84 @@ html.xmas-ui-hidden #ui-layer, html.xmas-ui-hidden #xmas-dock, html.xmas-ui-hidd
   opacity: 0 !important; pointer-events: none !important;
 }
 html.xmas-ui-hidden #xmas-restore { display: block; }
+
+/* 摄像头预览可单独隐藏（手势识别继续运行，便于截图） */
+html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden !important; }
+
+/* 照片浏览器：干净原图无泛光；缩略图 + 滑动 + 键盘 + 自动播放 */
+#xmas-viewer {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 500;
+  display: flex; flex-direction: column; background: rgba(5, 4, 3, .97);
+  color: #f6ead6; -webkit-user-select: none; user-select: none;
+}
+#xmas-viewer[hidden] { display: none !important; }
+#xmas-viewer-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  padding: 58px 52px 10px; touch-action: none;
+}
+#xmas-viewer-img {
+  display: block; width: auto; height: auto; max-width: 100%; max-height: 100%;
+  object-fit: contain; border-radius: 4px; box-shadow: none !important;
+  filter: none !important; background: transparent; opacity: 1;
+  -webkit-user-drag: none;
+}
+#xmas-viewer-top {
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 68px;
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+}
+#xmas-viewer-count {
+  display: inline-block; padding: 8px 12px; border-radius: 999px;
+  background: rgba(14, 10, 6, .78); border: 1px solid rgba(240, 194, 122, .26);
+  color: #e8d4b2; font: 400 12px/1 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  letter-spacing: .08em;
+}
+#xmas-viewer-play {
+  pointer-events: auto; -webkit-appearance: none; appearance: none;
+  min-height: 34px; padding: 8px 11px; border-radius: 999px;
+  border: 1px solid rgba(240, 194, 122, .28); background: rgba(14, 10, 6, .78);
+  color: #e8d4b2; font: 400 12px/1 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#xmas-viewer-close {
+  position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 12px;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(240, 194, 122, .3); background: rgba(14, 10, 6, .78);
+  color: #f2dfbf; font: 300 26px/1 -apple-system, 'PingFang SC', sans-serif;
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent; z-index: 2;
+}
+#xmas-viewer-prev, #xmas-viewer-next {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 42px; height: 42px; padding: 0 0 3px; border-radius: 50%;
+  border: 1px solid rgba(240, 194, 122, .28); background: rgba(14, 10, 6, .72);
+  color: #f2dfbf; font: 300 28px/1 Georgia, serif;
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent; z-index: 2;
+}
+#xmas-viewer-prev { left: 7px; }
+#xmas-viewer-next { right: 7px; }
+#xmas-viewer-prev:disabled, #xmas-viewer-next:disabled, #xmas-viewer-play:disabled { opacity: .28; cursor: default; }
+#xmas-viewer-bottom {
+  flex: 0 0 auto; padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+}
+#xmas-viewer-thumbs {
+  display: flex; gap: 8px; max-width: 100%; padding: 3px 2px; overflow-x: auto;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-x;
+}
+#xmas-viewer-thumbs[hidden] { display: none; }
+#xmas-viewer-thumbs::-webkit-scrollbar { display: none; }
+.xmas-viewer-thumb {
+  flex: 0 0 auto; width: 52px; height: 52px; padding: 0; margin: 0; overflow: hidden;
+  border-radius: 8px; border: 1px solid rgba(240, 194, 122, .24); background: #14100b;
+  opacity: .62; cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-viewer-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.xmas-viewer-thumb.active { opacity: 1; border-color: #f0c27a; }
+#xmas-viewer-hint { margin: 0; color: #9d8a6d; font: 400 11px/1.5 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; text-align: center; }
+#xmas-viewer.hidden { display: none; }
 
 /* 轻提示 */
 #xmas-toast {
@@ -140,6 +219,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   background: rgba(255, 255, 255, .05); color: #fff4e2; font: inherit; font-size: 16px;
 }
 .file-btn, .action-btn { min-height: 46px; border-radius: 12px; font-size: 14px; letter-spacing: .03em; }
+.file-btn, .action-btn, .setup-link { -webkit-appearance: none; appearance: none; }
 .action-btn { background: linear-gradient(135deg, #eac084, #f7d9a4); color: #2b1807; font-weight: 700; }
 .setup-optional { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-top: 12px; }
 .setup-link {
@@ -166,6 +246,13 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   #xmas-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   #webcam-wrapper { top: calc(env(safe-area-inset-top) + 58px); right: 10px; width: 78px; height: 59px; }
   .setup-container { padding: 22px 18px 18px; }
+  #xmas-viewer-stage { padding: 54px 40px 6px; }
+  #xmas-viewer-top { top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 56px; gap: 6px; }
+  #xmas-viewer-close { top: calc(7px + env(safe-area-inset-top)); right: 8px; width: 42px; height: 42px; }
+  #xmas-viewer-prev, #xmas-viewer-next { width: 34px; height: 34px; font-size: 24px; }
+  #xmas-viewer-prev { left: 3px; }
+  #xmas-viewer-next { right: 3px; }
+  .xmas-viewer-thumb { width: 46px; height: 46px; }
 }
 
 @media (max-height: 560px) {

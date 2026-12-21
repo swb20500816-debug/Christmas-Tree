@@ -6,6 +6,9 @@
     <meta name="theme-color" content="#0d0703">
     <meta name="color-scheme" content="dark">
     <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23120807'/%3E%3Cpath d='M16 4l3.2 7.6L27 12.6l-5.8 5.1 1.8 8.1L16 21.4l-6.9 4.4 1.8-8.1L4.9 12.6l7.8-1z' fill='%23ffe6a3'/%3E%3C/svg%3E">
     <title>Merry Christmas · 圣诞树</title>
     <style>
@@ -48,6 +51,7 @@
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             color: #f0dcae;
             transition: opacity 0.8s ease;
+            -webkit-backdrop-filter: blur(12px);
             backdrop-filter: blur(12px);
         }
 
@@ -510,6 +514,7 @@ h1 { word-break: break-word; }
         };
 
         window.addEventListener('keydown', function (e) {
+            if (window.__xmasViewerOpen) return;
             if (!e.key || e.key.toLowerCase() !== 'r') return;
             const tag = (e.target && e.target.tagName) || '';
             if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
@@ -687,7 +692,7 @@ h1 { word-break: break-word; }
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
         let lastMode = null;
 
-        let scene, camera, renderer, composer, mainGroup;
+        let scene, camera, renderer, composer, mainGroup, bloomPass = null;
         let clock = new THREE.Clock();
         let particleSystem = [];        // 只装照片（PHOTO）
         let photoGroups = [];           // 用于射线拾取
@@ -739,6 +744,33 @@ h1 { word-break: break-word; }
         };
         window.__xmasPhotoCount = function () {
             return particleSystem.filter(p => p.type === 'PHOTO').length;
+        };
+        window.__xmasGetPhotos = function () {
+            return particleSystem.filter(p => p.type === 'PHOTO').map(function (p) {
+                var meta = (p.mesh && p.mesh.userData && p.mesh.userData.photo) || {};
+                return { src: meta.src || '', aspect: meta.aspect || 1 };
+            });
+        };
+        window.__xmasPhotoScreenPos = function (index) {
+            const photos = particleSystem.filter(p => p.type === 'PHOTO');
+            const p = photos[index];
+            if (!p || !camera) return null;
+            const v = new THREE.Vector3();
+            p.mesh.getWorldPosition(v);
+            v.project(camera);
+            return { x: (v.x + 1) / 2 * window.innerWidth, y: (-v.y + 1) / 2 * window.innerHeight };
+        };
+        window.__xmasPhotoGlow = function () {
+            const photos = particleSystem.filter(pt => pt.type === 'PHOTO');
+            const first = photos[0];
+            const focus = photos.find(pt => pt.mesh === STATE.focusTarget);
+            return {
+                bloomEnabled: !!(bloomPass && bloomPass.enabled),
+                treeBrightness: first && first.mesh && first.mesh.userData && first.mesh.userData.photoMat ? first.mesh.userData.photoMat.color.r : null,
+                focusBrightness: focus && focus.mesh && focus.mesh.userData && focus.mesh.userData.photoMat ? focus.mesh.userData.photoMat.color.r : null,
+                hasFocus: !!focus,
+                mode: STATE.mode
+            };
         };
 
         window.activateInteraction = function () {
@@ -1285,7 +1317,7 @@ h1 { word-break: break-word; }
             scene.add(mainGroup);
 
             const renderScene = new RenderPass(scene, camera);
-            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.0, 0.72, 0.0);
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.0, 0.72, 0.0);
             bloomPass.threshold = 0.50;
             bloomPass.strength = 0.72;
             bloomPass.radius = 0.62;
@@ -1355,15 +1387,18 @@ h1 { word-break: break-word; }
             const baseW = baseH * Math.min(aspect, 2.2);
             const frameGeo = new THREE.BoxGeometry(baseW + 0.16, baseH + 0.16, 0.05);
             const frameMat = new THREE.MeshStandardMaterial({
-                color: 0xffe0a8, metalness: 1.0, roughness: 0.18, envMapIntensity: 2.2,
-                emissive: 0x3a2600, emissiveIntensity: 0.6
+                color: 0xffe0a8, metalness: 0.9, roughness: 0.26, envMapIntensity: 1.5,
+                emissive: 0x3a2600, emissiveIntensity: 0.32
             });
             const frame = new THREE.Mesh(frameGeo, frameMat);
             const photoGeo = new THREE.PlaneGeometry(baseW, baseH);
-            const photoMat = new THREE.MeshBasicMaterial({ map: tex, fog: false });
+            // 树上的照片压低一档亮度，只保留轻微星芒；打开照片时由查看器显示无曝光的原图。
+            const photoMat = new THREE.MeshBasicMaterial({ map: tex, fog: false, color: 0xc7c7c7 });
             const photo = new THREE.Mesh(photoGeo, photoMat);
             photo.position.z = 0.03;
             const group = new THREE.Group();
+            group.userData.photo = { src: src, aspect: aspect };
+            group.userData.photoMat = photoMat;
             group.add(frame);
             group.add(photo);
             mainGroup.add(group);
@@ -1424,6 +1459,13 @@ h1 { word-break: break-word; }
                     this.mesh.rotation.z *= 0.95;
                 }
 
+                // 树上照片略压暗避免过曝；单独聚焦时恢复原图亮度（同时关闭泛光）。
+                if (this.type === 'PHOTO' && this.mesh.userData && this.mesh.userData.photoMat) {
+                    const matColor = this.mesh.userData.photoMat.color;
+                    const want = (mode === 'FOCUS' && this.mesh === focusTargetMesh) ? 1.0 : 0.78;
+                    matColor.setScalar(matColor.r + (want - matColor.r) * Math.min(1, 8 * dt));
+                }
+
                 this.mesh.position.lerp(target, 2.5 * dt);
                 this.mesh.scale.lerp(new THREE.Vector3(s, s, s), 4.0 * dt);
             }
@@ -1455,7 +1497,7 @@ h1 { word-break: break-word; }
                 if (!STATE.interactionEnabled) return;
                 if (event.button !== undefined && event.button !== 0) return;
                 const target = event.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope, #xmas-viewer')) {
                     return;
                 }
 
@@ -1472,16 +1514,22 @@ h1 { word-break: break-word; }
                         while (obj.parent && obj.parent !== mainGroup) obj = obj.parent;
                         const p = particleSystem.find(p => p.mesh === obj);
                         if (p) {
-                            STATE.mode = 'FOCUS';
-                            STATE.focusTarget = p.mesh;
                             const photos = particleSystem.filter(pt => pt.type === 'PHOTO');
-                            STATE.photoIndex = photos.indexOf(p);
+                            const idx = photos.indexOf(p);
+                            if (window.XmasOpenPhoto) {
+                                window.XmasOpenPhoto(idx >= 0 ? idx : 0);
+                            } else {
+                                STATE.mode = 'FOCUS';
+                                STATE.focusTarget = p.mesh;
+                                STATE.photoIndex = idx;
+                            }
                         }
                     } else {
                         changeState('TREE');
                     }
                 } else if (STATE.mode === 'FOCUS') {
-                    changeState('SCATTER');
+                    if (window.XmasOpenPhoto && STATE.photoIndex >= 0) window.XmasOpenPhoto(STATE.photoIndex);
+                    else changeState('SCATTER');
                 }
             };
             let lastTouchAt = 0;
@@ -1493,7 +1541,7 @@ h1 { word-break: break-word; }
                 if (!e.touches || !e.touches[0]) return;
                 if (!STATE.interactionEnabled) return;
                 const target = e.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope, #xmas-viewer')) {
                     return;
                 }
                 lastTouchAt = Date.now();
@@ -1527,6 +1575,7 @@ h1 { word-break: break-word; }
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
         }
         document.addEventListener('keydown', function (e) {
+            if (window.__xmasViewerOpen) return;
             if (e.key && e.key.toLowerCase() === 'd') { diagVisible = !diagVisible; updateDiag(); }
         });
 
@@ -1677,6 +1726,7 @@ h1 { word-break: break-word; }
         // 逐帧防抖 + 触发锁存：同一个手势不松开不会重复触发，动作间隔至少 700ms。
         function handleGesture(gesture, now) {
             if (!STATE.interactionEnabled) return;
+            if (window.__xmasViewerOpen) return;
             if (gesture !== gestureStable) {
                 gestureStable = gesture;
                 gestureFrames = gesture ? 1 : 0;
@@ -1837,8 +1887,13 @@ h1 { word-break: break-word; }
 
             particleSystem.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
             photoGroups.forEach(g => g.lookAt(camera.position));
+            if (bloomPass) bloomPass.enabled = STATE.mode !== 'FOCUS';
             composer.render();
         }
+
+        window.addEventListener('xmas:viewer-closed', function () {
+            if (STATE.mode === 'FOCUS') changeState('SCATTER');
+        });
     </script>
     <!-- 3D 模块看门狗：老系统不支持 ES Module / importmap 时会静默失败，这里兜底提示 -->
     <script>
