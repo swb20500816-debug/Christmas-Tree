@@ -6,6 +6,9 @@
     <meta name="theme-color" content="#0d0703">
     <meta name="color-scheme" content="dark">
     <meta name="format-detection" content="telephone=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23120807'/%3E%3Cpath d='M16 4l3.2 7.6L27 12.6l-5.8 5.1 1.8 8.1L16 21.4l-6.9 4.4 1.8-8.1L4.9 12.6l7.8-1z' fill='%23ffe6a3'/%3E%3C/svg%3E">
     <title>Merry Christmas · 圣诞树</title>
     <style>
@@ -48,6 +51,7 @@
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             color: #f0dcae;
             transition: opacity 0.8s ease;
+            -webkit-backdrop-filter: blur(12px);
             backdrop-filter: blur(12px);
         }
 
@@ -212,6 +216,7 @@ h1 { word-break: break-word; }
 /* ---------- initial envelop stage ---------- */
 .xmas-envelope__stage {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 2;
   display: flex;
@@ -356,6 +361,7 @@ h1 { word-break: break-word; }
 }
 .xmas-envelope__front {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 5;
   overflow: hidden;
@@ -370,6 +376,7 @@ h1 { word-break: break-word; }
 }
 .xmas-envelope__fold {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   pointer-events: none;
 }
@@ -523,6 +530,7 @@ h1 { word-break: break-word; }
 /* ---------- reading view ---------- */
 .xmas-envelope__reading {
   position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
   inset: 0;
   z-index: 3;
   display: flex;
@@ -578,6 +586,7 @@ h1 { word-break: break-word; }
 .xmas-envelope__paper::before {
   content: "";
   position: absolute;
+  top: 11px; right: 11px; bottom: 11px; left: 11px;
   inset: 11px;
   border: 1px solid rgba(154, 114, 67, .26);
   border-radius: 1px;
@@ -804,7 +813,8 @@ h1 { word-break: break-word; }
 <style id="xmas-v2-style">
 /* 合并版覆盖层：操作栏 / 菜单 / 弹窗 / 提示 / 设置页 / 安全区；配合 starlit dream-gold 主场景 */
 :root { color-scheme: dark; --xmas-gold: #f0c27a; --xmas-cream: #f6ead6; }
-html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+body { -webkit-tap-highlight-color: transparent; }
 #canvas-container { touch-action: none; }
 #ui-layer { padding-top: max(4.5vh, calc(env(safe-area-inset-top) + 10px)); }
 #ui-layer h1 { max-width: 94vw; overflow-wrap: anywhere; line-height: 1.15; }
@@ -858,7 +868,7 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 
 /* 编辑祝福语弹窗 */
 #xmas-modal {
-  position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
   padding: 22px; background: rgba(3, 2, 1, .74);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
@@ -899,6 +909,84 @@ html.xmas-ui-hidden #ui-layer, html.xmas-ui-hidden #xmas-dock, html.xmas-ui-hidd
   opacity: 0 !important; pointer-events: none !important;
 }
 html.xmas-ui-hidden #xmas-restore { display: block; }
+
+/* 摄像头预览可单独隐藏（手势识别继续运行，便于截图） */
+html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden !important; }
+
+/* 照片浏览器：干净原图无泛光；缩略图 + 滑动 + 键盘 + 自动播放 */
+#xmas-viewer {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 500;
+  display: flex; flex-direction: column; background: rgba(5, 4, 3, .97);
+  color: #f6ead6; -webkit-user-select: none; user-select: none;
+}
+#xmas-viewer[hidden] { display: none !important; }
+#xmas-viewer-stage {
+  position: relative; flex: 1 1 auto; min-height: 0; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  padding: 58px 52px 10px; touch-action: none;
+}
+#xmas-viewer-img {
+  display: block; width: auto; height: auto; max-width: 100%; max-height: 100%;
+  object-fit: contain; border-radius: 4px; box-shadow: none !important;
+  filter: none !important; background: transparent; opacity: 1;
+  -webkit-user-drag: none;
+}
+#xmas-viewer-top {
+  position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 68px;
+  display: flex; align-items: center; gap: 8px; pointer-events: none;
+}
+#xmas-viewer-count {
+  display: inline-block; padding: 8px 12px; border-radius: 999px;
+  background: rgba(14, 10, 6, .78); border: 1px solid rgba(240, 194, 122, .26);
+  color: #e8d4b2; font: 400 12px/1 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  letter-spacing: .08em;
+}
+#xmas-viewer-play {
+  pointer-events: auto; -webkit-appearance: none; appearance: none;
+  min-height: 34px; padding: 8px 11px; border-radius: 999px;
+  border: 1px solid rgba(240, 194, 122, .28); background: rgba(14, 10, 6, .78);
+  color: #e8d4b2; font: 400 12px/1 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+#xmas-viewer-close {
+  position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 12px;
+  width: 44px; height: 44px; padding: 0; border-radius: 50%;
+  border: 1px solid rgba(240, 194, 122, .3); background: rgba(14, 10, 6, .78);
+  color: #f2dfbf; font: 300 26px/1 -apple-system, 'PingFang SC', sans-serif;
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent; z-index: 2;
+}
+#xmas-viewer-prev, #xmas-viewer-next {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 42px; height: 42px; padding: 0 0 3px; border-radius: 50%;
+  border: 1px solid rgba(240, 194, 122, .28); background: rgba(14, 10, 6, .72);
+  color: #f2dfbf; font: 300 28px/1 Georgia, serif;
+  cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent; z-index: 2;
+}
+#xmas-viewer-prev { left: 7px; }
+#xmas-viewer-next { right: 7px; }
+#xmas-viewer-prev:disabled, #xmas-viewer-next:disabled, #xmas-viewer-play:disabled { opacity: .28; cursor: default; }
+#xmas-viewer-bottom {
+  flex: 0 0 auto; padding: 6px 12px calc(10px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+}
+#xmas-viewer-thumbs {
+  display: flex; gap: 8px; max-width: 100%; padding: 3px 2px; overflow-x: auto;
+  -webkit-overflow-scrolling: touch; scrollbar-width: none; touch-action: pan-x;
+}
+#xmas-viewer-thumbs[hidden] { display: none; }
+#xmas-viewer-thumbs::-webkit-scrollbar { display: none; }
+.xmas-viewer-thumb {
+  flex: 0 0 auto; width: 52px; height: 52px; padding: 0; margin: 0; overflow: hidden;
+  border-radius: 8px; border: 1px solid rgba(240, 194, 122, .24); background: #14100b;
+  opacity: .62; cursor: pointer; -webkit-appearance: none; appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-viewer-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.xmas-viewer-thumb.active { opacity: 1; border-color: #f0c27a; }
+#xmas-viewer-hint { margin: 0; color: #9d8a6d; font: 400 11px/1.5 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; text-align: center; }
+#xmas-viewer.hidden { display: none; }
 
 /* 轻提示 */
 #xmas-toast {
@@ -944,6 +1032,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   background: rgba(255, 255, 255, .05); color: #fff4e2; font: inherit; font-size: 16px;
 }
 .file-btn, .action-btn { min-height: 46px; border-radius: 12px; font-size: 14px; letter-spacing: .03em; }
+.file-btn, .action-btn, .setup-link { -webkit-appearance: none; appearance: none; }
 .action-btn { background: linear-gradient(135deg, #eac084, #f7d9a4); color: #2b1807; font-weight: 700; }
 .setup-optional { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-top: 12px; }
 .setup-link {
@@ -970,6 +1059,13 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   #xmas-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   #webcam-wrapper { top: calc(env(safe-area-inset-top) + 58px); right: 10px; width: 78px; height: 59px; }
   .setup-container { padding: 22px 18px 18px; }
+  #xmas-viewer-stage { padding: 54px 40px 6px; }
+  #xmas-viewer-top { top: calc(10px + env(safe-area-inset-top)); left: 10px; right: 56px; gap: 6px; }
+  #xmas-viewer-close { top: calc(7px + env(safe-area-inset-top)); right: 8px; width: 42px; height: 42px; }
+  #xmas-viewer-prev, #xmas-viewer-next { width: 34px; height: 34px; font-size: 24px; }
+  #xmas-viewer-prev { left: 3px; }
+  #xmas-viewer-next { right: 3px; }
+  .xmas-viewer-thumb { width: 46px; height: 46px; }
 }
 
 @media (max-height: 560px) {
@@ -1410,6 +1506,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
         };
 
         window.addEventListener('keydown', function (e) {
+            if (window.__xmasViewerOpen) return;
             if (!e.key || e.key.toLowerCase() !== 'r') return;
             const tag = (e.target && e.target.tagName) || '';
             if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
@@ -1425,9 +1522,11 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
 </div>
 
 <div id="xmas-menu" role="menu" aria-label="更多设置" hidden>
+  <button type="button" role="menuitem" data-xmas-action="gallery">浏览照片</button>
   <button type="button" role="menuitem" data-xmas-action="edit-greeting">编辑祝福语</button>
   <button type="button" role="menuitem" data-xmas-action="music">选择背景音乐</button>
   <button type="button" role="menuitem" data-xmas-action="camera">开启摄像头手势</button>
+  <button type="button" role="menuitem" data-xmas-action="camera-preview">隐藏摄像头预览</button>
   <button type="button" role="menuitem" data-xmas-action="fullscreen">全屏显示</button>
   <button type="button" role="menuitem" data-xmas-action="hide">隐藏界面</button>
   <a role="menuitem" href="./classic.html">经典版（兼容模式）</a>
@@ -1445,10 +1544,38 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   </div>
 </div>
 
+<!-- 干净照片浏览器：无泛光、无曝光叠加；支持滑动、缩略图、键盘与自动播放 -->
+<div id="xmas-viewer" hidden role="dialog" aria-modal="true" aria-label="浏览照片">
+  <div id="xmas-viewer-stage">
+    <img id="xmas-viewer-img" alt="">
+    <div id="xmas-viewer-top">
+      <span id="xmas-viewer-count" aria-live="polite">1 / 1</span>
+      <button type="button" id="xmas-viewer-play" aria-pressed="false">▶ 自动播放</button>
+    </div>
+    <button type="button" id="xmas-viewer-close" aria-label="关闭照片浏览">×</button>
+    <button type="button" id="xmas-viewer-prev" aria-label="上一张照片">‹</button>
+    <button type="button" id="xmas-viewer-next" aria-label="下一张照片">›</button>
+  </div>
+  <div id="xmas-viewer-bottom">
+    <div id="xmas-viewer-thumbs" aria-label="照片缩略图"></div>
+    <p id="xmas-viewer-hint">左右滑动或点缩略图切换 · 点空白处关闭</p>
+  </div>
+</div>
+
 <button type="button" id="xmas-restore" aria-label="显示界面">显示界面</button>
 <div id="xmas-toast" role="status" aria-live="polite"></div>
 <input type="file" id="live-photo-input" class="xmas-file-input" accept="image/*" multiple tabindex="-1" aria-hidden="true">
 <input type="file" id="live-music-input" class="xmas-file-input" accept="audio/*" tabindex="-1" aria-hidden="true">
+<script>
+/* 旧版 Safari / 旧内核兜底：不支持现代模块语法时先转到经典圣诞树页 */
+(function () {
+  try {
+    new Function('var a = {}; a?.b; var c = a ?? 1; var d; d ??= 2; class K { #x = 1; m() { return this.#x; } }');
+  } catch (e) {
+    try { location.replace(new URL('./classic.html', location.href).href); } catch (e2) {}
+  }
+})();
+</script>
 
 <script type="module">
         import * as THREE from './vendor/three/core/three.module.js';
@@ -1620,7 +1747,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
         const STATE = { mode: 'TREE', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
         let lastMode = null;
 
-        let scene, camera, renderer, composer, mainGroup;
+        let scene, camera, renderer, composer, mainGroup, bloomPass = null;
         let clock = new THREE.Clock();
         let particleSystem = [];        // 只装照片（PHOTO）
         let photoGroups = [];           // 用于射线拾取
@@ -1672,6 +1799,33 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
         };
         window.__xmasPhotoCount = function () {
             return particleSystem.filter(p => p.type === 'PHOTO').length;
+        };
+        window.__xmasGetPhotos = function () {
+            return particleSystem.filter(p => p.type === 'PHOTO').map(function (p) {
+                var meta = (p.mesh && p.mesh.userData && p.mesh.userData.photo) || {};
+                return { src: meta.src || '', aspect: meta.aspect || 1 };
+            });
+        };
+        window.__xmasPhotoScreenPos = function (index) {
+            const photos = particleSystem.filter(p => p.type === 'PHOTO');
+            const p = photos[index];
+            if (!p || !camera) return null;
+            const v = new THREE.Vector3();
+            p.mesh.getWorldPosition(v);
+            v.project(camera);
+            return { x: (v.x + 1) / 2 * window.innerWidth, y: (-v.y + 1) / 2 * window.innerHeight };
+        };
+        window.__xmasPhotoGlow = function () {
+            const photos = particleSystem.filter(pt => pt.type === 'PHOTO');
+            const first = photos[0];
+            const focus = photos.find(pt => pt.mesh === STATE.focusTarget);
+            return {
+                bloomEnabled: !!(bloomPass && bloomPass.enabled),
+                treeBrightness: first && first.mesh && first.mesh.userData && first.mesh.userData.photoMat ? first.mesh.userData.photoMat.color.r : null,
+                focusBrightness: focus && focus.mesh && focus.mesh.userData && focus.mesh.userData.photoMat ? focus.mesh.userData.photoMat.color.r : null,
+                hasFocus: !!focus,
+                mode: STATE.mode
+            };
         };
 
         window.activateInteraction = function () {
@@ -2218,7 +2372,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
             scene.add(mainGroup);
 
             const renderScene = new RenderPass(scene, camera);
-            const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.0, 0.72, 0.0);
+            bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.0, 0.72, 0.0);
             bloomPass.threshold = 0.50;
             bloomPass.strength = 0.72;
             bloomPass.radius = 0.62;
@@ -2288,15 +2442,18 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
             const baseW = baseH * Math.min(aspect, 2.2);
             const frameGeo = new THREE.BoxGeometry(baseW + 0.16, baseH + 0.16, 0.05);
             const frameMat = new THREE.MeshStandardMaterial({
-                color: 0xffe0a8, metalness: 1.0, roughness: 0.18, envMapIntensity: 2.2,
-                emissive: 0x3a2600, emissiveIntensity: 0.6
+                color: 0xffe0a8, metalness: 0.9, roughness: 0.26, envMapIntensity: 1.5,
+                emissive: 0x3a2600, emissiveIntensity: 0.32
             });
             const frame = new THREE.Mesh(frameGeo, frameMat);
             const photoGeo = new THREE.PlaneGeometry(baseW, baseH);
-            const photoMat = new THREE.MeshBasicMaterial({ map: tex, fog: false });
+            // 树上的照片压低一档亮度，只保留轻微星芒；打开照片时由查看器显示无曝光的原图。
+            const photoMat = new THREE.MeshBasicMaterial({ map: tex, fog: false, color: 0xc7c7c7 });
             const photo = new THREE.Mesh(photoGeo, photoMat);
             photo.position.z = 0.03;
             const group = new THREE.Group();
+            group.userData.photo = { src: src, aspect: aspect };
+            group.userData.photoMat = photoMat;
             group.add(frame);
             group.add(photo);
             mainGroup.add(group);
@@ -2357,6 +2514,13 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
                     this.mesh.rotation.z *= 0.95;
                 }
 
+                // 树上照片略压暗避免过曝；单独聚焦时恢复原图亮度（同时关闭泛光）。
+                if (this.type === 'PHOTO' && this.mesh.userData && this.mesh.userData.photoMat) {
+                    const matColor = this.mesh.userData.photoMat.color;
+                    const want = (mode === 'FOCUS' && this.mesh === focusTargetMesh) ? 1.0 : 0.78;
+                    matColor.setScalar(matColor.r + (want - matColor.r) * Math.min(1, 8 * dt));
+                }
+
                 this.mesh.position.lerp(target, 2.5 * dt);
                 this.mesh.scale.lerp(new THREE.Vector3(s, s, s), 4.0 * dt);
             }
@@ -2388,7 +2552,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
                 if (!STATE.interactionEnabled) return;
                 if (event.button !== undefined && event.button !== 0) return;
                 const target = event.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope, #xmas-viewer')) {
                     return;
                 }
 
@@ -2405,16 +2569,22 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
                         while (obj.parent && obj.parent !== mainGroup) obj = obj.parent;
                         const p = particleSystem.find(p => p.mesh === obj);
                         if (p) {
-                            STATE.mode = 'FOCUS';
-                            STATE.focusTarget = p.mesh;
                             const photos = particleSystem.filter(pt => pt.type === 'PHOTO');
-                            STATE.photoIndex = photos.indexOf(p);
+                            const idx = photos.indexOf(p);
+                            if (window.XmasOpenPhoto) {
+                                window.XmasOpenPhoto(idx >= 0 ? idx : 0);
+                            } else {
+                                STATE.mode = 'FOCUS';
+                                STATE.focusTarget = p.mesh;
+                                STATE.photoIndex = idx;
+                            }
                         }
                     } else {
                         changeState('TREE');
                     }
                 } else if (STATE.mode === 'FOCUS') {
-                    changeState('SCATTER');
+                    if (window.XmasOpenPhoto && STATE.photoIndex >= 0) window.XmasOpenPhoto(STATE.photoIndex);
+                    else changeState('SCATTER');
                 }
             };
             let lastTouchAt = 0;
@@ -2426,7 +2596,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
                 if (!e.touches || !e.touches[0]) return;
                 if (!STATE.interactionEnabled) return;
                 const target = e.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope, #xmas-viewer')) {
                     return;
                 }
                 lastTouchAt = Date.now();
@@ -2460,6 +2630,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
                 (DIAG.err ? '\n错误　　　' + DIAG.err : '');
         }
         document.addEventListener('keydown', function (e) {
+            if (window.__xmasViewerOpen) return;
             if (e.key && e.key.toLowerCase() === 'd') { diagVisible = !diagVisible; updateDiag(); }
         });
 
@@ -2610,6 +2781,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
         // 逐帧防抖 + 触发锁存：同一个手势不松开不会重复触发，动作间隔至少 700ms。
         function handleGesture(gesture, now) {
             if (!STATE.interactionEnabled) return;
+            if (window.__xmasViewerOpen) return;
             if (gesture !== gestureStable) {
                 gestureStable = gesture;
                 gestureFrames = gesture ? 1 : 0;
@@ -2770,8 +2942,13 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
 
             particleSystem.forEach(p => p.update(dt, STATE.mode, STATE.focusTarget));
             photoGroups.forEach(g => g.lookAt(camera.position));
+            if (bloomPass) bloomPass.enabled = STATE.mode !== 'FOCUS';
             composer.render();
         }
+
+        window.addEventListener('xmas:viewer-closed', function () {
+            if (STATE.mode === 'FOCUS') changeState('SCATTER');
+        });
     </script>
     <!-- 3D 模块看门狗：老系统不支持 ES Module / importmap 时会静默失败，这里兜底提示 -->
     <script>
@@ -3078,6 +3255,22 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   /* ---------- 3. 更多菜单 ---------- */
   var moreBtn = document.getElementById('xmas-more');
   var menu = document.getElementById('xmas-menu');
+  function syncCameraPreviewText() {
+    var action = menu && menu.querySelector('[data-xmas-action="camera-preview"]');
+    if (!action) return;
+    action.textContent = docEl.classList.contains('xmas-cam-hidden') ? '显示摄像头预览' : '隐藏摄像头预览';
+  }
+  function syncMenuTexts() {
+    if (!menu) return;
+    var galleryAction = menu.querySelector('[data-xmas-action="gallery"]');
+    if (galleryAction) {
+      var n = 0;
+      try { n = window.__xmasGetPhotos ? window.__xmasGetPhotos().length : 0; } catch (e) {}
+      galleryAction.textContent = n ? ('浏览照片（' + n + ' 张）') : '浏览照片';
+    }
+    syncCameraPreviewText();
+    if (typeof syncCameraMenuItem === 'function') syncCameraMenuItem();
+  }
   function setMenu(open) {
     if (!menu) return;
     menu.hidden = !open;
@@ -3086,7 +3279,9 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   if (moreBtn && menu) {
     moreBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      setMenu(menu.hidden);
+      var willOpen = menu.hidden;
+      if (willOpen) syncMenuTexts();
+      setMenu(willOpen);
     });
     document.addEventListener('click', function (e) {
       if (menu.hidden) return;
@@ -3129,6 +3324,7 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
         if (prepared.length && window.addPhotosToRunningScene) {
           window.addPhotosToRunningScene(prepared);
           toast('已挂上 ' + prepared.length + ' 张照片');
+          syncMenuTexts();
         } else if (picked.length) {
           toast('这些图片无法读取，换几张试试');
         }
@@ -3152,6 +3348,200 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
       }
     });
   }
+
+  /* ---------- 4.5 照片浏览器：干净原图、缩略图、滑动/键盘、自动播放 ---------- */
+  var viewer = document.getElementById('xmas-viewer');
+  var viewerStage = document.getElementById('xmas-viewer-stage');
+  var viewerImg = document.getElementById('xmas-viewer-img');
+  var viewerCount = document.getElementById('xmas-viewer-count');
+  var viewerThumbs = document.getElementById('xmas-viewer-thumbs');
+  var viewerPrev = document.getElementById('xmas-viewer-prev');
+  var viewerNext = document.getElementById('xmas-viewer-next');
+  var viewerClose = document.getElementById('xmas-viewer-close');
+  var viewerPlay = document.getElementById('xmas-viewer-play');
+  var viewerIndex = 0;
+  var viewerPhotos = [];
+  var viewerAutoplay = false;
+  var viewerTimer = 0;
+  var viewerLastFocus = null;
+  var viewerThumbNodes = [];
+
+  function viewerPhotosNow() {
+    if (window.__xmasGetPhotos) {
+      try { return window.__xmasGetPhotos() || []; } catch (e) {}
+    }
+    return [];
+  }
+  function clampViewerIndex(i) {
+    if (!viewerPhotos.length) return 0;
+    var n = i % viewerPhotos.length;
+    return n < 0 ? n + viewerPhotos.length : n;
+  }
+  function buildViewerThumbs() {
+    if (!viewerThumbs) return;
+    viewerThumbs.innerHTML = '';
+    viewerThumbNodes = [];
+    if (viewerPhotos.length <= 1) { viewerThumbs.hidden = true; return; }
+    viewerThumbs.hidden = false;
+    for (var i = 0; i < viewerPhotos.length; i++) {
+      (function (idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'xmas-viewer-thumb';
+        b.setAttribute('aria-label', '第 ' + (idx + 1) + ' 张照片');
+        var im = document.createElement('img');
+        im.src = viewerPhotos[idx].src;
+        im.alt = '';
+        b.appendChild(im);
+        b.addEventListener('click', function (e) { e.stopPropagation(); showViewerPhoto(idx, true); });
+        viewerThumbs.appendChild(b);
+        viewerThumbNodes.push(b);
+      })(i);
+    }
+  }
+  function centerViewerThumb() {
+    var b = viewerThumbNodes[viewerIndex];
+    if (!b || !viewerThumbs) return;
+    try {
+      var targetLeft = b.offsetLeft - (viewerThumbs.clientWidth - b.offsetWidth) / 2;
+      viewerThumbs.scrollLeft = Math.max(0, targetLeft);
+    } catch (e) {}
+  }
+  function syncViewerAutoplay() {
+    if (!viewerPlay) return;
+    viewerPlay.textContent = viewerAutoplay ? '⏸ 暂停播放' : '▶ 自动播放';
+    viewerPlay.setAttribute('aria-pressed', viewerAutoplay ? 'true' : 'false');
+  }
+  function clearViewerTimer() {
+    if (viewerTimer) { clearInterval(viewerTimer); viewerTimer = 0; }
+  }
+  function scheduleViewerAutoplay() {
+    clearViewerTimer();
+    if (!viewerAutoplay || viewerPhotos.length < 2) return;
+    viewerTimer = setInterval(function () {
+      if (!viewer || viewer.hidden) return;
+      showViewerPhoto(viewerIndex + 1, true);
+    }, 4200);
+  }
+  function showViewerPhoto(index, fromUser) {
+    if (!viewer || !viewerPhotos.length) return;
+    viewerIndex = clampViewerIndex(index);
+    var photo = viewerPhotos[viewerIndex];
+    if (viewerImg && photo && photo.src) viewerImg.src = photo.src;
+    if (viewerImg) viewerImg.alt = '照片 ' + (viewerIndex + 1) + ' / ' + viewerPhotos.length;
+    if (viewerCount) viewerCount.textContent = (viewerIndex + 1) + ' / ' + viewerPhotos.length;
+    for (var i = 0; i < viewerThumbNodes.length; i++) {
+      var active = i === viewerIndex;
+      viewerThumbNodes[i].classList.toggle('active', active);
+      if (active) viewerThumbNodes[i].setAttribute('aria-current', 'true');
+      else viewerThumbNodes[i].removeAttribute('aria-current');
+    }
+    if (viewerPrev) viewerPrev.disabled = viewerPhotos.length <= 1;
+    if (viewerNext) viewerNext.disabled = viewerPhotos.length <= 1;
+    centerViewerThumb();
+    if (fromUser) scheduleViewerAutoplay();
+  }
+  function openViewer(index) {
+    if (!viewer) return false;
+    viewerPhotos = viewerPhotosNow();
+    if (!viewerPhotos.length) { toast('还没有照片，点「＋ 照片」挂上后再浏览'); return false; }
+    viewerLastFocus = document.activeElement;
+    viewer.hidden = false;
+    window.__xmasViewerOpen = true;
+    docEl.classList.add('xmas-viewer-open');
+    setMenu(false);
+    buildViewerThumbs();
+    viewerAutoplay = false;
+    syncViewerAutoplay();
+    scheduleViewerAutoplay();
+    showViewerPhoto(clampViewerIndex(index || 0), false);
+    if (viewerClose) setTimeout(function () { try { viewerClose.focus(); } catch (e) {} }, 40);
+    return true;
+  }
+  function closeViewer() {
+    if (!viewer || viewer.hidden) return;
+    viewer.hidden = true;
+    window.__xmasViewerOpen = false;
+    docEl.classList.remove('xmas-viewer-open');
+    viewerAutoplay = false;
+    clearViewerTimer();
+    syncViewerAutoplay();
+    if (viewerImg) { try { viewerImg.removeAttribute('src'); } catch (e) {} }
+    try {
+      window.dispatchEvent(new CustomEvent('xmas:viewer-closed'));
+    } catch (e) {
+      try {
+        var ev = document.createEvent('Event');
+        ev.initEvent('xmas:viewer-closed', false, false);
+        window.dispatchEvent(ev);
+      } catch (e2) {}
+    }
+    if (viewerLastFocus && viewerLastFocus.focus) { try { viewerLastFocus.focus(); } catch (e) {} }
+  }
+  window.__xmasViewerOpen = false;
+  window.XmasOpenPhoto = function (index) { return openViewer(index); };
+  window.__xmasViewerState = function () {
+    return {
+      open: !!(viewer && !viewer.hidden),
+      index: viewerIndex,
+      total: viewerPhotos.length,
+      autoplay: viewerAutoplay,
+      count: viewerCount ? viewerCount.textContent : '',
+      imgWidth: viewerImg ? viewerImg.naturalWidth : 0,
+      imgHeight: viewerImg ? viewerImg.naturalHeight : 0,
+      filter: viewerImg && window.getComputedStyle ? window.getComputedStyle(viewerImg).filter : ''
+    };
+  };
+  window.__xmasViewerNext = function () { showViewerPhoto(viewerIndex + 1, true); };
+  window.__xmasViewerPrev = function () { showViewerPhoto(viewerIndex - 1, true); };
+  window.__xmasCloseViewer = closeViewer;
+  if (viewer) {
+    if (viewerClose) viewerClose.addEventListener('click', closeViewer);
+    if (viewerPrev) viewerPrev.addEventListener('click', function (e) { e.stopPropagation(); showViewerPhoto(viewerIndex - 1, true); });
+    if (viewerNext) viewerNext.addEventListener('click', function (e) { e.stopPropagation(); showViewerPhoto(viewerIndex + 1, true); });
+    if (viewerPlay) viewerPlay.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (viewerPhotos.length < 2) { toast('只有一张照片时不需要自动播放'); return; }
+      viewerAutoplay = !viewerAutoplay;
+      syncViewerAutoplay();
+      scheduleViewerAutoplay();
+      toast(viewerAutoplay ? '自动播放已开启（每 4 秒切换）' : '自动播放已暂停');
+    });
+    viewer.addEventListener('click', function (e) {
+      if (e.target === viewer || e.target === viewerStage) closeViewer();
+    });
+    var vStartX = 0, vStartY = 0, vTouching = false;
+    if (viewerStage) {
+      viewerStage.addEventListener('touchstart', function (e) {
+        if (!e.touches || !e.touches[0]) return;
+        vTouching = true;
+        vStartX = e.touches[0].clientX;
+        vStartY = e.touches[0].clientY;
+      }, { passive: true });
+      viewerStage.addEventListener('touchend', function (e) {
+        if (!vTouching) return;
+        vTouching = false;
+        var t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+        var dx = t.clientX - vStartX, dy = t.clientY - vStartY;
+        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+          showViewerPhoto(viewerIndex + (dx < 0 ? 1 : -1), true);
+        } else if (dy > 70 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+          closeViewer();
+        }
+      }, { passive: true });
+    }
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!window.__xmasViewerOpen) return;
+    var k = e.key;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); closeViewer(); return; }
+    if (k === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); showViewerPhoto(viewerIndex - 1, true); return; }
+    if (k === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); showViewerPhoto(viewerIndex + 1, true); return; }
+    if (k === ' ' || k === 'Spacebar') { e.preventDefault(); e.stopPropagation(); if (viewerPlay) viewerPlay.click(); return; }
+    e.stopPropagation();
+  }, true);
 
   /* ---------- 5. 编辑祝福语弹窗 ---------- */
   var modal = document.getElementById('xmas-modal');
@@ -3191,16 +3581,16 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
   function toggleFullscreen() {
     var active = document.fullscreenElement || document.webkitFullscreenElement;
     if (active) {
-      var exit = document.exitFullscreen || document.webkitExitFullscreen;
+      var exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
       if (exit) { try { exit.call(document); } catch (e) {} }
       return;
     }
     var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
-    if (!req) { toast('当前浏览器不支持全屏'); return; }
+    if (!req) { toast('当前浏览器不支持网页全屏，可用「隐藏界面」'); return; }
     try {
       var p = req.call(docEl);
       if (p && p.catch) p.catch(function () { toast('当前浏览器不允许全屏'); });
-    } catch (e) { toast('当前浏览器不支持全屏'); }
+    } catch (e) { toast('当前浏览器不支持网页全屏，可用「隐藏界面」'); }
   }
   function syncCameraMenuItem() {
     var cameraAction = menu && menu.querySelector('[data-xmas-action="camera"]');
@@ -3216,10 +3606,17 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
       var wrap = document.getElementById('webcam-wrapper');
       if (wrap) wrap.style.opacity = '0.65';
       syncCameraMenuItem();
+      syncCameraPreviewText();
       toast('手势已开启：张手散开、握拳聚拢、捏合看照片');
     }).catch(function (err) {
       toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
     });
+  }
+  function toggleCameraPreview() {
+    if (!(window.__xmasCamReady && window.__xmasCamReady())) { toast('请先开启摄像头手势'); return; }
+    var hidden = docEl.classList.toggle('xmas-cam-hidden');
+    syncCameraPreviewText();
+    toast(hidden ? '摄像头预览已隐藏，手势仍可识别' : '摄像头预览已显示');
   }
   function setUiHidden(hidden) {
     if (hidden) docEl.classList.add('xmas-ui-hidden');
@@ -3235,15 +3632,18 @@ html.xmas-ui-hidden #xmas-restore { display: block; }
       if (!actionEl) return;
       var action = actionEl.getAttribute('data-xmas-action');
       setMenu(false);
-      if (action === 'edit-greeting') openGreetingModal();
+      if (action === 'gallery') openViewer(0);
+      else if (action === 'edit-greeting') openGreetingModal();
       else if (action === 'music') { var mi = document.getElementById('live-music-input'); if (mi) mi.click(); }
       else if (action === 'camera') enableCameraFromMenu();
+      else if (action === 'camera-preview') toggleCameraPreview();
       else if (action === 'fullscreen') toggleFullscreen();
       else if (action === 'hide') setUiHidden(true);
     });
   }
   window.addEventListener('keydown', function (e) {
     if (e.defaultPrevented) return;
+    if (window.__xmasViewerOpen) return;
     var tag = (e.target && e.target.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.key === 'Escape') {
