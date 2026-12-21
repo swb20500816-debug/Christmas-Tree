@@ -146,7 +146,7 @@
       if (!file) return;
       if (window.XmasSetMusic) {
         window.XmasSetMusic(file);
-        toast('背景音乐已更新');
+        toast('已切换为自定义音乐（单曲循环）');
       }
     });
   }
@@ -242,6 +242,14 @@
       setMenu(false);
       if (action === 'edit-greeting') openGreetingModal();
       else if (action === 'music') { var mi = document.getElementById('live-music-input'); if (mi) mi.click(); }
+      else if (action === 'music-default') {
+        if (window.XmasUseDefaultMusic) {
+          window.XmasUseDefaultMusic();
+          toast('已恢复默认双曲循环');
+        } else {
+          toast('当前环境不支持切换音乐');
+        }
+      }
       else if (action === 'camera') enableCameraFromMenu();
       else if (action === 'camera-preview') toggleCameraPreview();
       else if (action === 'fullscreen') toggleFullscreen();

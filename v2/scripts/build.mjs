@@ -55,7 +55,9 @@ writeFileSync(join(OUT, '.nojekyll'), '\n');
 // 1) 静态资源与许可
 cpSync(upstream('vendor'), join(OUT, 'vendor'), { recursive: true });
 cpSync(join(root, 'assets'), join(OUT, 'assets'), { recursive: true });
-if (!existsSync(join(OUT, 'assets', 'last-christmas.mp3'))) throw new Error('缺少默认音乐 assets/last-christmas.mp3');
+for (const track of ['last-christmas.mp3', 'all-i-want-for-christmas-is-you.mp3']) {
+  if (!existsSync(join(OUT, 'assets', track))) throw new Error('缺少默认音乐 assets/' + track);
+}
 mkdirSync(join(OUT, 'licenses'), { recursive: true });
 copyFileSync(upstream('LICENSE'), join(OUT, 'licenses', 'starlit-LICENSE'));
 copyFileSync(upstream('NOTICE'), join(OUT, 'licenses', 'starlit-NOTICE'));
@@ -90,7 +92,10 @@ for (const [label, needle] of [
   ['祝福语弹窗', 'id="xmas-modal"'],
   ['摄像头预览', 'id="webcam-preview"'],
   ['开场动画', 'xmas-intro'],
-  ['默认音乐', './assets/last-christmas.mp3'],
+  ['默认音乐 1', './assets/last-christmas.mp3'],
+  ['默认音乐 2', './assets/all-i-want-for-christmas-is-you.mp3'],
+  ['默认双曲说明', 'All I Want for Christmas Is You'],
+  ['恢复默认双曲循环', 'data-xmas-action="music-default"'],
 ]) {
   if (!page.includes(needle)) throw new Error(`缺少 ${label}：${needle}`);
 }

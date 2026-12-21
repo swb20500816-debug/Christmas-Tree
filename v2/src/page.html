@@ -220,7 +220,7 @@ h1 { word-break: break-word; }
 
             <div class="setup-group">
                 <label class="setup-label">背景音乐</label>
-                <p class="setup-music-note">进入后自动播放经典圣诞歌《Last Christmas》，想换歌可在圣诞树界面的「更多」里选择音频。</p>
+                <p class="setup-music-note">进入后自动循环播放两首经典圣诞歌：《Last Christmas》《All I Want for Christmas Is You》。想换歌可在圣诞树界面的「更多」里选择音频。</p>
             </div>
 
             <button type="button" class="action-btn" id="start-btn" onclick="finishSetupAndReveal()">开 始</button>
@@ -259,9 +259,14 @@ h1 { word-break: break-word; }
         let musicAudio = null;
         let musicUrl = null;
         let musicSource = null; // 'default' | 'custom'
+        let musicTrackIndex = 0;
         let finishingSetup = false;
         let started = false;
-        const DEFAULT_MUSIC_URL = './assets/last-christmas.mp3';
+        // 默认双曲循环：顺序播放，第一首播完自动接第二首，最后一首播完回到第一首。
+        const DEFAULT_MUSIC_PLAYLIST = [
+            { title: 'Last Christmas', url: './assets/last-christmas.mp3' },
+            { title: 'All I Want for Christmas Is You', url: './assets/all-i-want-for-christmas-is-you.mp3' }
+        ];
         // ?demo=1 跳过信封/设置页，直接看画面（调试 / 截图用）
         const DEMO = new URLSearchParams(location.search).has('demo');
         window.__xmasDemo = DEMO;
@@ -400,16 +405,41 @@ h1 { word-break: break-word; }
             if (musicUrl && musicUrl !== src) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
             musicSource = source;
             musicAudio = new Audio(src);
-            musicAudio.loop = true;
+            musicAudio.loop = true; // 自定义音乐：单曲循环
             musicAudio.volume = 0.5;
             musicAudio.preload = 'auto';
             musicAudio.setAttribute('playsinline', '');
             playMusicAudio();
         }
+        function playDefaultTrack(index) {
+            const total = DEFAULT_MUSIC_PLAYLIST.length;
+            if (!total) return;
+            musicTrackIndex = ((index % total) + total) % total;
+            userAudio = null;
+            if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
+            if (musicUrl) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
+            musicSource = 'default';
+            musicAudio = new Audio(DEFAULT_MUSIC_PLAYLIST[musicTrackIndex].url);
+            musicAudio.loop = false;
+            musicAudio.volume = 0.5;
+            musicAudio.preload = 'auto';
+            musicAudio.setAttribute('playsinline', '');
+            musicAudio.addEventListener('ended', function () {
+                // 只处理当前默认播放器；切到自定义音乐后旧曲目的 ended 不生效。
+                if (musicSource === 'default' && musicAudio === this) playDefaultTrack(musicTrackIndex + 1);
+            });
+            playMusicAudio();
+            // 预加载下一首，减少切歌间隙
+            try {
+                const next = new Audio();
+                next.preload = 'auto';
+                next.src = DEFAULT_MUSIC_PLAYLIST[(musicTrackIndex + 1) % total].url;
+            } catch (e) {}
+        }
         function startDefaultMusic() {
             if (userAudio) { if (musicAudio) playMusicAudio(); return; }
-            if (!musicAudio || musicSource !== 'default') {
-                setMusicSource(DEFAULT_MUSIC_URL, 'default');
+            if (musicSource !== 'default' || !musicAudio) {
+                playDefaultTrack(0);
             } else {
                 playMusicAudio();
             }
@@ -423,6 +453,20 @@ h1 { word-break: break-word; }
             if (previousUrl && previousUrl !== musicUrl) { try { URL.revokeObjectURL(previousUrl); } catch (e) {} }
         }
         window.XmasSetMusic = startMusicFromBlob;
+        // 「更多」→「恢复默认双曲循环」：丢弃自定义音乐并回到第一首。
+        window.XmasUseDefaultMusic = function () { playDefaultTrack(0); };
+        window.__xmasMusicNext = function () {
+            if (musicSource === 'default') playDefaultTrack(musicTrackIndex + 1);
+        };
+        // 调试/测试用：跳到当前曲目结尾，用于验证真实 ended 事件会自动接下一首。
+        window.__xmasMusicSeekEnd = function () {
+            if (!musicAudio || !isFinite(musicAudio.duration)) return false;
+            try {
+                musicAudio.currentTime = Math.max(0, musicAudio.duration - 0.12);
+                playMusicAudio();
+                return true;
+            } catch (e) { return false; }
+        };
         window.__xmasMusicState = function () {
             return {
                 source: musicSource,
@@ -430,7 +474,11 @@ h1 { word-break: break-word; }
                 currentSrc: musicAudio ? musicAudio.currentSrc : '',
                 duration: musicAudio ? musicAudio.duration : 0,
                 readyState: musicAudio ? musicAudio.readyState : 0,
-                error: musicAudio && musicAudio.error ? musicAudio.error.code : null
+                error: musicAudio && musicAudio.error ? musicAudio.error.code : null,
+                loop: musicAudio ? musicAudio.loop : null,
+                trackIndex: musicSource === 'default' ? musicTrackIndex : 0,
+                trackTitle: musicSource === 'default' ? DEFAULT_MUSIC_PLAYLIST[musicTrackIndex].title : '',
+                tracks: musicSource === 'default' ? DEFAULT_MUSIC_PLAYLIST.map(function (t) { return t.url; }) : []
             };
         };
         // iOS/Safari 可能拦截非手势触发的 play()：任何一次触摸都尝试恢复默认或已选音乐
