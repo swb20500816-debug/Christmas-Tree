@@ -1,0 +1,180 @@
+/* 合并版覆盖层：操作栏 / 菜单 / 弹窗 / 提示 / 设置页 / 安全区；配合 starlit dream-gold 主场景 */
+:root { color-scheme: dark; --xmas-gold: #f0c27a; --xmas-cream: #f6ead6; }
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+#canvas-container { touch-action: none; }
+#ui-layer { padding-top: max(4.5vh, calc(env(safe-area-inset-top) + 10px)); }
+#ui-layer h1 { max-width: 94vw; overflow-wrap: anywhere; line-height: 1.15; }
+#fireworks-canvas { pointer-events: none; }
+#diag { display: none; }
+
+/* 底部操作栏 */
+#xmas-dock {
+  position: fixed; left: 0; right: 0; bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 130; display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 0 14px; pointer-events: none; transition: opacity .35s ease;
+}
+#xmas-dock button { pointer-events: auto; }
+.xmas-dock-btn {
+  -webkit-appearance: none; appearance: none;
+  border: 1px solid rgba(240, 194, 122, .38);
+  background: rgba(14, 10, 6, .74);
+  color: #f4e3c4;
+  font: 500 13px/1 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
+  letter-spacing: .04em; padding: 10px 15px; min-height: 42px; border-radius: 999px;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+  transition: background .2s ease, transform .15s ease;
+}
+.xmas-dock-btn:active { transform: scale(.96); background: rgba(240, 194, 122, .22); }
+.xmas-dock-primary {
+  background: linear-gradient(135deg, rgba(240, 194, 122, .94), rgba(255, 222, 166, .94));
+  color: #2a1708; border-color: transparent; font-weight: 700; min-width: 104px;
+  box-shadow: 0 6px 22px rgba(240, 194, 122, .28);
+}
+html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity: 0; pointer-events: none; }
+
+/* 更多菜单 */
+#xmas-menu {
+  position: fixed; right: 14px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 140;
+  min-width: 190px; padding: 8px; display: flex; flex-direction: column; gap: 2px;
+  background: rgba(18, 13, 8, .97); border: 1px solid rgba(240, 194, 122, .26);
+  border-radius: 16px; box-shadow: 0 18px 50px rgba(0, 0, 0, .55);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+#xmas-menu[hidden] { display: none !important; }
+#xmas-menu button, #xmas-menu a {
+  -webkit-appearance: none; appearance: none; display: flex; align-items: center;
+  width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px;
+  border: 0; background: transparent; color: #f0e2cc;
+  font: 400 14px/1.35 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  text-align: left; text-decoration: none; border-radius: 10px; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#xmas-menu button:active, #xmas-menu a:active { background: rgba(240, 194, 122, .14); }
+
+/* 编辑祝福语弹窗 */
+#xmas-modal {
+  position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
+  padding: 22px; background: rgba(3, 2, 1, .74);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+#xmas-modal[hidden] { display: none !important; }
+.xmas-modal-card {
+  width: min(400px, 100%); box-sizing: border-box; padding: 24px 22px 20px;
+  border-radius: 20px; border: 1px solid rgba(240, 194, 122, .3);
+  background: linear-gradient(160deg, #1a130c, #0c0906); color: #f6ead6;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .7);
+}
+.xmas-modal-card h2 { margin: 0 0 8px; font: 500 22px/1.3 Georgia, 'Times New Roman', serif; letter-spacing: .05em; color: #f1cf99; }
+.xmas-modal-card p { margin: 0 0 16px; font-size: 13px; line-height: 1.7; color: #b9a98f; }
+#xmas-greeting-edit {
+  width: 100%; box-sizing: border-box; min-height: 46px; padding: 10px 12px;
+  border: 1px solid rgba(240, 194, 122, .35); border-radius: 12px;
+  background: rgba(255, 255, 255, .06); color: #fff4e2;
+  font: inherit; font-size: 16px; outline: none;
+}
+#xmas-greeting-edit:focus { border-color: #f0c27a; }
+.xmas-modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
+.xmas-modal-actions button {
+  min-height: 42px; padding: 9px 18px; border-radius: 999px;
+  border: 1px solid rgba(240, 194, 122, .3); background: transparent; color: #ebd9bc;
+  font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.xmas-modal-actions .xmas-primary { background: #f0c27a; color: #2a1708; border-color: transparent; font-weight: 700; }
+
+/* 隐藏界面后的恢复按钮 */
+#xmas-restore {
+  display: none; position: fixed; z-index: 160; right: 14px;
+  top: calc(12px + env(safe-area-inset-top)); min-height: 40px; padding: 8px 14px;
+  border-radius: 999px; border: 1px solid rgba(240, 194, 122, .4);
+  background: rgba(14, 10, 6, .74); color: #f3dfbf;
+  font: 400 13px/1 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent; cursor: pointer;
+}
+html.xmas-ui-hidden #ui-layer, html.xmas-ui-hidden #xmas-dock, html.xmas-ui-hidden #xmas-menu, html.xmas-ui-hidden #webcam-wrapper {
+  opacity: 0 !important; pointer-events: none !important;
+}
+html.xmas-ui-hidden #xmas-restore { display: block; }
+
+/* 轻提示 */
+#xmas-toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 8px); z-index: 420; max-width: 86vw;
+  padding: 10px 16px; border-radius: 999px;
+  background: rgba(20, 14, 8, .95); border: 1px solid rgba(240, 194, 122, .3);
+  color: #f6e7ce; font: 400 13px/1.5 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  text-align: center; opacity: 0; pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+#xmas-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 加载页与设置页（手机端重排，避免按钮被截断） */
+#system-loader { z-index: 200; background: #050403; padding: 24px; text-align: center; }
+#system-loader .loader-title { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .12em; }
+#sys-status { max-width: 82vw; line-height: 1.7; }
+.fullscreen-overlay {
+  background: rgba(4, 3, 2, .84);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  padding: 18px; box-sizing: border-box;
+}
+.setup-container {
+  width: min(430px, 92vw); max-height: 88vh; max-height: 88dvh; overflow-y: auto;
+  -webkit-overflow-scrolling: touch; box-sizing: border-box;
+  padding: 26px 22px 22px; border-radius: 20px;
+  background: linear-gradient(165deg, #1b140d, #0b0805);
+  border: 1px solid rgba(240, 194, 122, .28);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, .65);
+}
+.setup-title { margin: 0 0 4px; font: 500 22px/1.4 Georgia, 'Times New Roman', serif; letter-spacing: .16em; color: #f0cb92; text-align: center; }
+.setup-sub { margin: 0 0 18px; }
+.setup-row { margin-bottom: 12px; }
+.setup-label { font-size: 13px; color: #d7c5a8; margin-bottom: 6px; }
+.setup-row input[type='text'] {
+  width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px;
+  border-radius: 12px; border: 1px solid rgba(240, 194, 122, .28);
+  background: rgba(255, 255, 255, .05); color: #fff4e2; font: inherit; font-size: 16px;
+}
+.file-btn, .action-btn { min-height: 46px; border-radius: 12px; font-size: 14px; letter-spacing: .03em; }
+.action-btn { background: linear-gradient(135deg, #eac084, #f7d9a4); color: #2b1807; font-weight: 700; }
+.setup-optional { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-top: 12px; }
+.setup-link {
+  -webkit-appearance: none; appearance: none; border: 0; background: none;
+  color: #c8ae86; font: 400 13px/1.5 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  text-decoration: underline; text-underline-offset: 3px;
+  padding: 8px 4px; min-height: 36px; cursor: pointer;
+}
+.setup-link:disabled { opacity: .7; text-decoration: none; }
+
+/* 摄像头小窗放右上，避开标题与底部按钮 */
+#webcam-wrapper {
+  top: max(66px, calc(env(safe-area-inset-top) + 54px)); right: 12px; left: auto; bottom: auto;
+  width: 86px; height: 65px; border-radius: 10px; opacity: 0; pointer-events: none;
+  transition: opacity .3s ease;
+}
+
+@media (max-width: 640px) {
+  #xmas-dock { bottom: calc(14px + env(safe-area-inset-bottom)); gap: 8px; padding: 0 10px; }
+  .xmas-dock-btn { padding: 10px 14px; font-size: 13px; min-height: 44px; }
+  .xmas-dock-primary { min-width: 98px; }
+  #xmas-menu { right: 10px; bottom: calc(68px + env(safe-area-inset-bottom)); min-width: 196px; }
+  #xmas-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
+  #webcam-wrapper { top: calc(env(safe-area-inset-top) + 58px); right: 10px; width: 78px; height: 59px; }
+  .setup-container { padding: 22px 18px 18px; }
+}
+
+@media (max-height: 560px) {
+  .setup-container { max-height: 94vh; max-height: 94dvh; padding: 16px 18px; }
+  .setup-sub { margin-bottom: 10px; }
+  .setup-row { margin-bottom: 8px; }
+}
+
+/* 文件选择框不能 display:none：部分手机内置浏览器会因此不弹出选择器 */
+.xmas-file-input {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

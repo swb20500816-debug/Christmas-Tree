@@ -1,0 +1,662 @@
+/* Christmas envelope intro for the Octy xmas tree.
+   All rules are scoped under .xmas-envelope so the site styles stay untouched. */
+.xmas-envelope {
+  --xmas-env-ink: #f3e6d2;
+  --xmas-env-gold: #e6c58f;
+  --xmas-env-gold-deep: #b98a50;
+  --xmas-env-wine: #722530;
+  --xmas-env-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+  --xmas-env-script: "Long Cang", "Ma Shan Zheng", "Songti SC", "STKaiti", "KaiTi", cursive;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  z-index: 9999;
+  display: block;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--xmas-env-ink);
+  font-family: "Archivo", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  background:
+    radial-gradient(80% 62% at 50% 38%, rgba(108, 56, 38, .3) 0%, rgba(46, 26, 19, .1) 48%, transparent 72%),
+    radial-gradient(110% 110% at 50% 50%, #18100d 0%, #0b0807 54%, #030303 100%);
+  transition: opacity .45s ease, visibility .45s ease;
+}
+.xmas-envelope button {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-envelope[hidden],
+.xmas-envelope [hidden] {
+  display: none !important;
+}
+.xmas-envelope::before {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.3px 1.3px at 14% 22%, rgba(255, 241, 214, .8) 50%, transparent 100%),
+    radial-gradient(1px 1px at 68% 9%, rgba(255, 255, 255, .62) 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 34% 76%, rgba(255, 228, 186, .55) 50%, transparent 100%),
+    radial-gradient(1px 1px at 87% 64%, rgba(255, 238, 208, .6) 50%, transparent 100%),
+    radial-gradient(1px 1px at 54% 44%, rgba(255, 255, 255, .4) 50%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 22% 54%, rgba(255, 220, 170, .4) 50%, transparent 100%),
+    radial-gradient(1px 1px at 76% 34%, rgba(255, 255, 255, .42) 50%, transparent 100%);
+  background-size: 340px 340px, 430px 430px, 520px 520px, 610px 610px, 250px 250px, 720px 720px, 390px 390px;
+  opacity: .55;
+  animation: xmas-env-twinkle 5.5s ease-in-out infinite alternate;
+}
+.xmas-envelope::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(760px, 104vw);
+  height: min(560px, 74vh);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(232, 197, 143, .16) 0%, rgba(171, 109, 66, .08) 42%, transparent 74%);
+  filter: blur(16px);
+}
+.xmas-envelope.is-leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---------- initial envelop stage ---------- */
+.xmas-envelope__stage {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  transition: opacity .48s ease, transform .7s cubic-bezier(.16, 1, .3, 1), visibility .48s ease, filter .48s ease;
+}
+.xmas-envelope[data-state="reading"] .xmas-envelope__stage,
+.xmas-envelope[data-state="closing"] .xmas-envelope__stage,
+.xmas-envelope.is-leaving .xmas-envelope__stage {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(.94) translateY(-10px);
+  filter: blur(3px);
+  pointer-events: none;
+}
+.xmas-envelope__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: auto 0 clamp(20px, 4.5vh, 40px);
+  padding: 0;
+  max-width: 100%;
+  font-size: clamp(.62rem, 2.1vw, .74rem);
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: .3em;
+  text-align: center;
+  color: rgba(232, 200, 143, .82);
+  text-transform: uppercase;
+}
+.xmas-envelope__spark {
+  font-size: .72em;
+  line-height: 1;
+  color: rgba(232, 200, 143, .75);
+  letter-spacing: 0;
+  animation: xmas-env-hint 4.2s ease-in-out infinite;
+}
+.xmas-envelope__mail {
+  --xmas-env-w: min(88vw, 470px, calc(56vh * 1.52));
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--xmas-env-w);
+  height: calc(var(--xmas-env-w) / 1.52);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: visible;
+  isolation: isolate;
+  perspective: 1600px;
+  transform-style: preserve-3d;
+  animation: xmas-env-float 5.6s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+@supports (height: 1dvh) {
+  .xmas-envelope__mail {
+    --xmas-env-w: min(88vw, 470px, calc(56dvh * 1.52));
+  }
+}
+.xmas-envelope__mail:focus-visible {
+  outline: 2px solid rgba(232, 200, 143, .85);
+  outline-offset: 16px;
+  border-radius: 14px;
+}
+.xmas-envelope__mail:focus:not(:focus-visible) {
+  outline: none;
+}
+.xmas-envelope__glow {
+  position: absolute;
+  inset: -20% -15%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(255, 202, 128, .27) 0%, rgba(218, 150, 84, .1) 48%, transparent 74%);
+  filter: blur(12px);
+  transition: opacity .4s ease;
+}
+.xmas-envelope__shadow {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: -7%;
+  height: 12%;
+  z-index: 0;
+  pointer-events: none;
+  background: rgba(0, 0, 0, .55);
+  border-radius: 50%;
+  filter: blur(16px);
+}
+.xmas-envelope__peek {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 8%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 84%;
+  padding-top: 8%;
+  box-sizing: border-box;
+  border-radius: 4px 4px 2px 2px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .55), transparent 24%),
+    linear-gradient(180deg, #fffaf0 0%, #f5e7d1 55%, #ecdac0 100%);
+  color: #5a3c2a;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .28), inset 0 0 0 1px rgba(154, 112, 65, .18);
+  pointer-events: none;
+  transform: translateY(0);
+  transition: transform .8s cubic-bezier(.2, .82, .24, 1) .08s;
+  will-change: transform;
+}
+.xmas-envelope__peek-title {
+  font-family: var(--xmas-env-script);
+  font-size: clamp(1.15rem, 4.4vw, 1.75rem);
+  font-weight: 400;
+  line-height: 1;
+  color: #7a3c31;
+  white-space: nowrap;
+}
+.xmas-envelope__peek-rule {
+  display: block;
+  width: 38%;
+  height: 1px;
+  margin-top: 10px;
+  background: linear-gradient(90deg, transparent, rgba(178, 134, 78, .7) 20%, rgba(178, 134, 78, .7) 80%, transparent);
+}
+.xmas-envelope__peek-rule--short {
+  width: 24%;
+  margin-top: 6px;
+  opacity: .65;
+}
+.xmas-envelope__front {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(155deg, #f8eedc 0%, #efdec4 46%, #e3cba6 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .85),
+    inset 0 -2px 7px rgba(112, 74, 38, .16),
+    0 24px 44px rgba(0, 0, 0, .36),
+    0 0 0 1px rgba(255, 240, 214, .12);
+  pointer-events: none;
+}
+.xmas-envelope__fold {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.xmas-envelope__fold--left {
+  -webkit-clip-path: polygon(0 0, 56% 50%, 0 100%);
+  clip-path: polygon(0 0, 56% 50%, 0 100%);
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, .32), transparent 34%),
+    linear-gradient(120deg, #ecd9bc 0%, #e4cdaa 100%);
+}
+.xmas-envelope__fold--right {
+  -webkit-clip-path: polygon(100% 0, 44% 50%, 100% 100%);
+  clip-path: polygon(100% 0, 44% 50%, 100% 100%);
+  background:
+    linear-gradient(245deg, rgba(255, 255, 255, .28), transparent 34%),
+    linear-gradient(240deg, #ead4b4 0%, #dec49d 100%);
+}
+.xmas-envelope__fold--bottom {
+  -webkit-clip-path: polygon(0 100%, 50% 34%, 100% 100%);
+  clip-path: polygon(0 100%, 50% 34%, 100% 100%);
+  background: linear-gradient(180deg, #f7ebd7 0%, #eedcc0 48%, #e5cda9 100%);
+  filter: drop-shadow(0 -3px 4px rgba(100, 66, 32, .12));
+}
+.xmas-envelope__mark {
+  position: absolute;
+  left: 50%;
+  bottom: 8.5%;
+  z-index: 4;
+  transform: translateX(-50%);
+  font-family: "Archivo", sans-serif;
+  font-size: clamp(.36rem, 1.2vw, .52rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: .3em;
+  white-space: nowrap;
+  color: rgba(154, 111, 61, .72);
+  text-shadow: 0 1px 0 rgba(255, 246, 230, .6);
+  pointer-events: none;
+}
+.xmas-envelope__flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 61%;
+  z-index: 6;
+  -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform-origin: 50% 0;
+  transform: rotateX(0deg);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, 0) 26%),
+    linear-gradient(160deg, #f9efde 0%, #efdcbe 52%, #e0c59c 100%);
+  filter: drop-shadow(0 9px 9px rgba(68, 42, 18, .2));
+  pointer-events: none;
+  will-change: transform;
+}
+.xmas-envelope__seal {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 14.5%, 72px);
+  height: clamp(48px, 14.5%, 72px);
+  transform: translate(-50%, -50%) rotate(0deg);
+  border-radius: 47% 53% 48% 52% / 52% 46% 54% 48%;
+  background:
+    radial-gradient(circle at 34% 27%, rgba(255, 188, 165, .72) 0%, transparent 28%),
+    radial-gradient(circle at 50% 52%, #a3313e 0%, #7e1d29 62%, #52101a 100%);
+  color: #f3d49b;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 214, 190, .34),
+    inset 0 -3px 6px rgba(0, 0, 0, .36),
+    0 10px 20px rgba(0, 0, 0, .38);
+  pointer-events: none;
+  transition: opacity .28s ease, transform .52s cubic-bezier(.2, .8, .2, 1);
+}
+.xmas-envelope__seal::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 214, 175, .34);
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, .26);
+}
+.xmas-envelope__seal svg {
+  position: relative;
+  z-index: 1;
+  width: 50%;
+  height: 50%;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .36));
+}
+.xmas-envelope__mail:hover .xmas-envelope__glow {
+  opacity: 1.18;
+}
+.xmas-envelope__mail:hover .xmas-envelope__seal {
+  transform: translate(-50%, -50%) rotate(-3deg) scale(1.04);
+}
+.xmas-envelope.is-open .xmas-envelope__flap {
+  animation: xmas-env-flap-open .82s cubic-bezier(.2, .78, .24, 1) forwards;
+}
+.xmas-envelope.is-open .xmas-envelope__seal {
+  opacity: 0;
+  transform: translate(-50%, -50%) translateY(15px) rotate(22deg) scale(1.13);
+}
+.xmas-envelope.is-open .xmas-envelope__peek {
+  transform: translateY(-34%);
+}
+.xmas-envelope.is-open .xmas-envelope__glow {
+  opacity: 1.3;
+}
+
+.xmas-envelope__hint {
+  margin: clamp(18px, 4vh, 32px) 0 0;
+  padding: 0;
+  font-size: clamp(.74rem, 2.3vw, .84rem);
+  line-height: 1.6;
+  letter-spacing: .16em;
+  text-align: center;
+  color: rgba(243, 228, 206, .68);
+  animation: xmas-env-hint 3s ease-in-out infinite;
+}
+.xmas-envelope__skip {
+  margin: clamp(14px, 2.6vh, 22px) 0 auto;
+  padding: .6rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(243, 228, 206, .6);
+  font: inherit;
+  font-size: clamp(.72rem, 2.1vw, .8rem);
+  line-height: 1.4;
+  letter-spacing: .13em;
+  cursor: pointer;
+  transition: color .25s ease, background .25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-envelope__skip:hover {
+  color: rgba(248, 236, 218, .92);
+  background: rgba(232, 200, 143, .07);
+}
+.xmas-envelope__skip:focus-visible {
+  outline: 2px solid rgba(232, 200, 143, .8);
+  outline-offset: 3px;
+}
+
+/* ---------- reading view ---------- */
+.xmas-envelope__reading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: max(16px, env(safe-area-inset-top)) max(14px, 3.5vw) max(16px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  pointer-events: none;
+}
+.xmas-envelope__reading.is-shown {
+  pointer-events: auto;
+}
+.xmas-envelope__paper {
+  position: relative;
+  width: min(100%, 600px);
+  margin: auto;
+  padding: clamp(42px, 6.5vw, 60px) clamp(22px, 5.8vw, 54px) clamp(28px, 5vw, 44px);
+  box-sizing: border-box;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .42), transparent 20%),
+    radial-gradient(120% 70% at 12% 0%, rgba(214, 178, 126, .18), transparent 55%),
+    radial-gradient(90% 60% at 100% 100%, rgba(198, 152, 96, .12), transparent 60%),
+    linear-gradient(175deg, #fffaf0 0%, #f8eedf 52%, #f0e2cc 100%);
+  color: #3a2a20;
+  box-shadow:
+    0 36px 84px rgba(0, 0, 0, .56),
+    0 0 0 1px rgba(113, 77, 41, .22),
+    inset 0 2px 0 rgba(255, 255, 255, .5);
+  opacity: 0;
+  transform: translateY(28px) scale(.965);
+  transition: opacity .58s ease .06s, transform .78s cubic-bezier(.16, 1, .3, 1) .06s;
+}
+.xmas-envelope__reading.is-shown .xmas-envelope__paper {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.xmas-envelope__paper:focus {
+  outline: none;
+}
+.xmas-envelope-locked,
+.xmas-envelope-locked body {
+  overflow: hidden !important;
+}
+.xmas-envelope-locked xmas-tree {
+  pointer-events: none !important;
+}
+.xmas-envelope [data-xmas-inert] {
+  pointer-events: none !important;
+}
+.xmas-envelope__paper::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border: 1px solid rgba(154, 114, 67, .26);
+  border-radius: 1px;
+  pointer-events: none;
+}
+.xmas-envelope__paper::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  background: linear-gradient(90deg, transparent 0%, #c49a5e 18%, #eacf9d 50%, #c49a5e 82%, transparent 100%);
+  opacity: .82;
+  pointer-events: none;
+}
+.xmas-envelope__close {
+  position: absolute;
+  top: 17px;
+  right: 17px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #8b6c4d;
+  cursor: pointer;
+  transition: background .25s ease, color .25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-envelope__close svg {
+  width: 17px;
+  height: 17px;
+}
+.xmas-envelope__close:hover {
+  background: rgba(119, 78, 40, .09);
+  color: #5a3a26;
+}
+.xmas-envelope__close:focus-visible,
+.xmas-envelope__enter:focus-visible {
+  outline: 2px solid #b88d52;
+  outline-offset: 3px;
+}
+.xmas-envelope__paper-kicker {
+  margin: 0 0 10px;
+  padding: 0;
+  font-family: "Archivo", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: .64rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .34em;
+  text-align: center;
+  text-indent: .34em;
+  text-transform: uppercase;
+  color: #a07b4c;
+}
+.xmas-envelope__paper-title {
+  margin: 0 0 clamp(20px, 3.6vw, 28px);
+  padding: 0;
+  font-family: var(--xmas-env-script);
+  font-size: clamp(2.4rem, 8.4vw, 3.85rem);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: .005em;
+  text-align: center;
+  color: #70392e;
+}
+.xmas-envelope__salute {
+  margin: 0 0 1.05em;
+  padding: 0;
+  font-family: var(--xmas-env-serif);
+  font-size: clamp(.98rem, 2.7vw, 1.08rem);
+  font-weight: 600;
+  line-height: 1.9;
+  letter-spacing: .04em;
+  color: #493126;
+}
+.xmas-envelope__letter-body {
+  font-family: var(--xmas-env-serif);
+  font-size: clamp(.96rem, 2.7vw, 1.06rem);
+  line-height: 2.02;
+  letter-spacing: .035em;
+  color: #443228;
+  overflow-wrap: anywhere;
+}
+.xmas-envelope__letter-body p {
+  margin: 0 0 .9em;
+  padding: 0;
+  text-align: justify;
+  text-justify: inter-ideograph;
+  text-indent: 2em;
+}
+.xmas-envelope__letter-body p:last-child {
+  margin-bottom: 0;
+}
+.xmas-envelope__signature {
+  margin: clamp(22px, 3.6vw, 34px) 0 0;
+  padding: 0;
+  text-align: right;
+  line-height: 1;
+}
+.xmas-envelope__sign-name {
+  display: block;
+  font-family: var(--xmas-env-script);
+  font-size: clamp(1.55rem, 4.2vw, 2.05rem);
+  line-height: 1.1;
+  color: #7b3c31;
+}
+.xmas-envelope__sign-date {
+  display: block;
+  margin-top: 7px;
+  font-family: "Archivo", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: .68rem;
+  font-weight: 500;
+  letter-spacing: .22em;
+  color: #a58965;
+}
+.xmas-envelope__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(24px, 4vw, 36px);
+}
+.xmas-envelope__enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: .82rem 1.75rem;
+  border: 1px solid rgba(102, 35, 43, .32);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #7f2c35 0%, #641d27 100%);
+  color: #fbf0df;
+  font: inherit;
+  font-size: clamp(.8rem, 2.5vw, .9rem);
+  line-height: 1.4;
+  letter-spacing: .09em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(77, 18, 24, .26), inset 0 1px 0 rgba(255, 255, 255, .2);
+  transition: transform .25s ease, box-shadow .25s ease, filter .25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.xmas-envelope__enter:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 14px 30px rgba(77, 18, 24, .34), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+.xmas-envelope__enter:active {
+  transform: translateY(0);
+  filter: brightness(.98);
+}
+
+/* ---------- motion ---------- */
+@keyframes xmas-env-float {
+  0%, 100% { transform: translateY(0) rotate(-.35deg); }
+  50% { transform: translateY(-9px) rotate(.35deg); }
+}
+@keyframes xmas-env-twinkle {
+  0% { opacity: .36; }
+  100% { opacity: .72; }
+}
+@keyframes xmas-env-hint {
+  0%, 100% { opacity: .52; }
+  50% { opacity: 1; }
+}
+@keyframes xmas-env-flap-open {
+  0% { transform: rotateX(0deg); z-index: 6; }
+  35% { transform: rotateX(-78deg); z-index: 4; }
+  100% { transform: rotateX(-180deg); z-index: 1; }
+}
+@media (max-height: 430px) and (orientation: landscape) {
+  .xmas-envelope__eyebrow {
+    margin-bottom: 10px;
+  }
+  .xmas-envelope__hint {
+    margin-top: 10px;
+  }
+  .xmas-envelope__skip {
+    margin-top: 4px;
+  }
+  .xmas-envelope__paper {
+    padding-top: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .xmas-envelope__skip {
+    min-height: 44px;
+    padding: .75rem 1.25rem;
+  }
+  .xmas-envelope__close {
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-envelope,
+  .xmas-envelope__stage,
+  .xmas-envelope__mail,
+  .xmas-envelope__hint,
+  .xmas-envelope__spark,
+  .xmas-envelope::before {
+    animation: none !important;
+    transition-duration: .01ms !important;
+  }
+  .xmas-envelope__flap {
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+  }
+  .xmas-envelope__seal,
+  .xmas-envelope__peek,
+  .xmas-envelope__paper {
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+  }
+}

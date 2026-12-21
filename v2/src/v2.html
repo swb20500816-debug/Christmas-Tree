@@ -1,0 +1,32 @@
+<!-- 主界面操作栏（合并版新增） -->
+<div id="xmas-dock" aria-label="圣诞树操作">
+  <button type="button" id="xmas-toggle" class="xmas-dock-btn xmas-dock-primary">✦ 散开</button>
+  <button type="button" id="xmas-photo" class="xmas-dock-btn">＋ 照片</button>
+  <button type="button" id="xmas-more" class="xmas-dock-btn" aria-haspopup="true" aria-expanded="false">⋯ 更多</button>
+</div>
+
+<div id="xmas-menu" role="menu" aria-label="更多设置" hidden>
+  <button type="button" role="menuitem" data-xmas-action="edit-greeting">编辑祝福语</button>
+  <button type="button" role="menuitem" data-xmas-action="music">选择背景音乐</button>
+  <button type="button" role="menuitem" data-xmas-action="camera">开启摄像头手势</button>
+  <button type="button" role="menuitem" data-xmas-action="fullscreen">全屏显示</button>
+  <button type="button" role="menuitem" data-xmas-action="hide">隐藏界面</button>
+  <a role="menuitem" href="./classic.html">经典版（兼容模式）</a>
+</div>
+
+<div id="xmas-modal" hidden>
+  <div class="xmas-modal-card" role="dialog" aria-modal="true" aria-labelledby="xmas-modal-title">
+    <h2 id="xmas-modal-title">祝福语</h2>
+    <p>最多 25 个字，会显示在圣诞树顶部。</p>
+    <input id="xmas-greeting-edit" type="text" maxlength="25" placeholder="Merry Christmas" autocomplete="off">
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-edit-cancel">取消</button>
+      <button type="button" id="xmas-edit-save" class="xmas-primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<button type="button" id="xmas-restore" aria-label="显示界面">显示界面</button>
+<div id="xmas-toast" role="status" aria-live="polite"></div>
+<input type="file" id="live-photo-input" class="xmas-file-input" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+<input type="file" id="live-music-input" class="xmas-file-input" accept="audio/*" tabindex="-1" aria-hidden="true">
