@@ -531,6 +531,7 @@ h1 { word-break: break-word; }
                     throw lastErr || new Error('专属页加载失败');
                 } catch (e) {
                     window.__xmasFriendProfileError = String(e && e.message ? e.message : e);
+                    if (window.XmasShowFriendError) window.XmasShowFriendError(FRIEND_SLUG);
                     return null;
                 }
             })();

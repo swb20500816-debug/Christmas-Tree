@@ -33,6 +33,7 @@
   <div class="xmas-modal-card xmas-friend-card" role="dialog" aria-modal="true" aria-labelledby="xmas-friend-title">
     <h2 id="xmas-friend-title">制作朋友专属页</h2>
     <p class="xmas-friend-help">把信件和照片固定成给某位朋友的专属页：朋友打开链接只看到你准备的内容，不能改你的信件和照片。通用链接则相反，每个人在自己手机上打开都可以自己选照片、写祝福，内容只保存在各自本机。安卓 Chrome / Edge 上还可以点「写入 NFC」把链接直接写进 NFC 标签。</p>
+    <p class="xmas-friend-warn" role="note"><strong>先上传文件，专属页才会生效。</strong> 专属链接和 NFC 里只保存网址，不包含信件和照片；只复制链接或写卡就打开，会提示「专属信还没上线」。</p>
     <label for="xmas-friend-slug">专属标识（英文/数字/短横线，用于链接和文件名）</label>
     <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
     <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
@@ -40,14 +41,28 @@
     <p class="xmas-friend-note" id="xmas-friend-photos-note"></p>
     <ol class="xmas-friend-steps">
       <li>点「导出朋友文件」，下载 <code>标识.json</code>。</li>
-      <li>把文件发给我帮你放到仓库（或自行放到 <code>xmas-v2/friends/</code> 后重新构建部署）。</li>
-      <li>点「写入 NFC」把链接写入标签（需安卓 Chrome / Edge 等支持 Web NFC 的浏览器），或复制链接发给朋友；文件上线后打开即固定显示这份内容。</li>
+      <li>把文件发给我帮你放到仓库（或自行放到 <code>xmas-v2/friends/</code> 后重新构建部署）。<strong>没上传这一步，下面的专属链接和 NFC 打开会失败。</strong></li>
+      <li>等文件上线后，再点「写入 NFC」把链接写入标签（需安卓 Chrome / Edge 等支持 Web NFC 的浏览器），或复制链接发给朋友；打开即固定显示这份内容。</li>
     </ol>
     <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button><button type="button" id="xmas-friend-nfc">写入 NFC</button></p>
     <p class="xmas-friend-link-row"><span>通用主页链接（每个朋友各自填写，内容只存各自手机）：</span><code id="xmas-home-link">—</code><button type="button" id="xmas-home-copy">复制</button><button type="button" id="xmas-home-nfc">写入 NFC</button></p>
     <div class="xmas-modal-actions">
       <button type="button" id="xmas-friend-cancel">关闭</button>
       <button type="button" id="xmas-friend-export" class="xmas-primary">导出朋友文件</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-profile-error" hidden>
+  <div class="xmas-profile-error-card" role="alertdialog" aria-modal="true" aria-labelledby="xmas-profile-error-title">
+    <p class="xmas-profile-error-kicker">PRIVATE LETTER</p>
+    <h2 id="xmas-profile-error-title">这封专属圣诞信还没上线</h2>
+    <p>链接要打开的专属标识是 <code id="xmas-profile-error-slug">—</code>，但仓库里还找不到对应的 <code>friends/标识.json</code> 文件。</p>
+    <p>请把导出的 <code>.json</code> 文件发给我上传；上传后再用这个链接或 NFC 打开，就会固定显示你准备好的信件和照片。</p>
+    <p class="xmas-profile-error-hint">也可以先打开通用圣诞树，每位朋友在各自手机上填写自己的照片和信件。</p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-profile-error-home">打开通用圣诞树</button>
+      <button type="button" id="xmas-profile-error-retry" class="xmas-primary">重新加载</button>
     </div>
   </div>
 </div>

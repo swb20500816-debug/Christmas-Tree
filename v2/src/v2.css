@@ -104,6 +104,17 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-friend-note { margin: 10px 0 0 !important; color: #d9b981 !important; }
 .xmas-friend-steps { margin: 12px 0 10px; padding-left: 20px; font-size: 12.5px; line-height: 1.75; color: #b9a98f; }
 .xmas-friend-steps code, .xmas-friend-link-row code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f1d7aa; word-break: break-all; }
+.xmas-friend-warn {
+  margin: 0 0 12px !important;
+  padding: 10px 12px;
+  border: 1px solid rgba(240, 160, 122, .4);
+  border-radius: 12px;
+  background: rgba(120, 42, 28, .22);
+  color: #f1cfc0 !important;
+  font-size: 12.5px !important;
+  line-height: 1.7 !important;
+}
+.xmas-friend-warn strong { color: #ffd9a8; }
 .xmas-friend-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 !important; font-size: 12.5px !important; }
 .xmas-friend-link-row > span { flex: 1 1 100%; }
 .xmas-friend-link-row code { flex: 1 1 0; min-width: 0; padding: 8px 10px; border: 1px dashed rgba(240, 194, 122, .32); border-radius: 10px; background: rgba(0, 0, 0, .25); }
@@ -124,6 +135,48 @@ html.xmas-fixed-profile [data-xmas-action="clear-memory"] { display: none !impor
   font: inherit; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 .xmas-modal-actions .xmas-primary { background: #f0c27a; color: #2a1708; border-color: transparent; font-weight: 700; }
+
+/* 专属页文件还没上线时的明确提示 */
+#xmas-profile-error {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0;
+  z-index: 10050; display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: radial-gradient(120% 90% at 50% 10%, rgba(60, 36, 14, .97), rgba(6, 4, 2, .99));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+#xmas-profile-error[hidden] { display: none !important; }
+.xmas-profile-error-card {
+  width: min(480px, 100%);
+  padding: 26px 22px 20px;
+  border: 1px solid rgba(240, 194, 122, .34);
+  border-radius: 20px;
+  background: #1a120b;
+  color: #eadfcd;
+  line-height: 1.85;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
+}
+.xmas-profile-error-kicker {
+  margin: 0 0 6px !important;
+  font-size: 10.5px !important;
+  letter-spacing: .24em;
+  color: #c9a36b !important;
+}
+.xmas-profile-error-card h2 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: #ffe3b4;
+}
+.xmas-profile-error-card p { margin: 0 0 10px !important; font-size: 14px; }
+.xmas-profile-error-card code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #ffd39a;
+  word-break: break-all;
+}
+.xmas-profile-error-hint { color: #9c8d77 !important; font-size: 12.5px !important; }
+html.xmas-profile-error-open .xmas-envelope { visibility: hidden !important; }
+html.xmas-profile-error-open #xmas-envelope { display: none !important; }
 
 /* 隐藏界面后的恢复按钮 */
 #xmas-restore {

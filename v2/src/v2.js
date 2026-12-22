@@ -14,6 +14,24 @@
   }
   window.XmasToast = toast;
 
+  // 专属页 profile 文件缺失/格式错误时：不要再悄悄回退通用设置页，显示明确提示。
+  window.XmasShowFriendError = function (slug) {
+    var box = document.getElementById('xmas-profile-error');
+    if (!box) return;
+    var slugEl = document.getElementById('xmas-profile-error-slug');
+    if (slugEl) slugEl.textContent = slug || '—';
+    box.hidden = false;
+    docEl.classList.add('xmas-profile-error-open');
+    var env = document.getElementById('xmas-envelope');
+    if (env) env.setAttribute('aria-hidden', 'true');
+    var homeBtn = document.getElementById('xmas-profile-error-home');
+    if (homeBtn) homeBtn.addEventListener('click', function () {
+      window.location.href = new URL('./', window.location.href).href;
+    }, { once: true });
+    var retryBtn = document.getElementById('xmas-profile-error-retry');
+    if (retryBtn) retryBtn.addEventListener('click', function () { window.location.reload(); }, { once: true });
+  };
+
   /* ---------- 1. 信封与设置页衔接 ---------- */
   var env = document.getElementById('xmas-envelope');
   var skipRequested = false;
@@ -437,7 +455,6 @@
   if (window.__xmasMemoryReady && window.__xmasMemoryReady.then) {
     window.__xmasMemoryReady.then(function () {
       if (window.__xmasFriendProfile) toast('已打开 ' + window.__xmasFriendProfile.slug + ' 的专属圣诞信');
-      else if (window.__xmasFriendProfileError) toast('专属页加载失败，已显示通用页面');
     });
   }
 })();
