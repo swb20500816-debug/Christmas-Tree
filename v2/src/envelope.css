@@ -360,6 +360,7 @@
   color: rgba(243, 228, 206, .68);
   animation: xmas-env-hint 3s ease-in-out infinite;
 }
+.xmas-envelope.is-loading .xmas-envelope__hint { opacity: .9; }
 .xmas-envelope__skip {
   margin: clamp(14px, 2.6vh, 22px) 0 auto;
   padding: .6rem 1rem;

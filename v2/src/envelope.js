@@ -83,13 +83,35 @@
     });
   }
 
-  function openEnvelope() {
+  function beginOpen() {
     if (state !== 'closed') return;
     state = 'opening';
     root.classList.add('is-open');
     setTreeBlocked(true);
     pushHistory();
     later(prefersReduced() ? 40 : 880, showReading);
+  }
+  var pendingOpen = false;
+  var openHint = root.querySelector('.xmas-envelope__hint');
+  var openHintText = openHint ? openHint.textContent : '';
+  function openEnvelope() {
+    if (state !== 'closed' || pendingOpen) return;
+    var ready = window.__xmasMemoryReady;
+    if (ready && typeof ready.then === 'function') {
+      pendingOpen = true;
+      root.classList.add('is-loading');
+      openButton.setAttribute('aria-busy', 'true');
+      if (openHint) openHint.textContent = '正在打开这封圣诞信…';
+      var unlock = function () {
+        pendingOpen = false;
+        root.classList.remove('is-loading');
+        openButton.removeAttribute('aria-busy');
+        if (openHint) openHint.textContent = openHintText;
+      };
+      ready.then(function () { unlock(); beginOpen(); }, function () { unlock(); beginOpen(); });
+      return;
+    }
+    beginOpen();
   }
 
   function finishClose() {
