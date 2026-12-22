@@ -1253,13 +1253,28 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
         let musicUrl = null;
         let musicSource = null; // 'default' | 'custom'
         let musicTrackIndex = 0;
+        let musicExhausted = false;
+        let musicWatchdog = 0;
+        let musicPlayHinted = false;
+        let musicHasSwitchedLine = false;
+        let musicPreloads = {};
         let finishingSetup = false;
         let started = false;
         // 默认双曲循环：顺序播放，第一首播完自动接第二首，最后一首播完回到第一首。
-        const DEFAULT_MUSIC_PLAYLIST = [
-            { title: 'Last Christmas', url: './assets/last-christmas.mp3' },
-            { title: 'All I Want for Christmas Is You', url: './assets/all-i-want-for-christmas-is-you.mp3' }
+        // 主线路是 GitHub Pages 本地资源，失败/超时会自动切换 jsDelivr 镜像。
+        const MUSIC_MIRROR_PREFIXES = [
+            'https://gcore.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/assets/',
+            'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/assets/'
         ];
+        const DEFAULT_MUSIC_PLAYLIST = [
+            { title: 'Last Christmas', url: './assets/last-christmas.mp3', mirrors: [MUSIC_MIRROR_PREFIXES[0] + 'last-christmas.mp3', MUSIC_MIRROR_PREFIXES[1] + 'last-christmas.mp3'] },
+            { title: 'All I Want for Christmas Is You', url: './assets/all-i-want-for-christmas-is-you.mp3', mirrors: [MUSIC_MIRROR_PREFIXES[0] + 'all-i-want-for-christmas-is-you.mp3', MUSIC_MIRROR_PREFIXES[1] + 'all-i-want-for-christmas-is-you.mp3'] }
+        ];
+        function defaultTrackSources(index) {
+            const track = DEFAULT_MUSIC_PLAYLIST[index];
+            if (!track) return [];
+            return [track.url].concat(track.mirrors || []);
+        }
         // ?demo=1 跳过信封/设置页，直接看画面（调试 / 截图用）
         const DEMO = new URLSearchParams(location.search).has('demo');
         window.__xmasDemo = DEMO;
@@ -1541,6 +1556,9 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
                 return;
             }
             window.startThreeEngine();
+            // 提前把第一首默认曲目放进一个可复用的 audio 元素：用户读信/选照片期间就开始加载，
+            // 点「开始」时直接复用播放，避免 iOS Safari 上现场下载 3MB 音频失败或干等。
+            try { preloadDefaultTrack(0); } catch (e) {}
 
             const status = document.getElementById('sys-status');
             const spinner = document.getElementById('sys-spinner');
@@ -1635,14 +1653,162 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
 
         // --- MUSIC ---
         // 默认曲目：进入圣诞树后自动播放；设置页不再提供选歌，只在树内「更多」里更换。
+        function clearMusicWatchdog() {
+            if (musicWatchdog) { clearTimeout(musicWatchdog); musicWatchdog = 0; }
+        }
+        function musicToast(message) {
+            if (typeof window.XmasToast === 'function') {
+                try { window.XmasToast(message); } catch (e) {}
+            }
+        }
+        function showMusicLineToast() {
+            if (musicHasSwitchedLine) return;
+            musicHasSwitchedLine = true;
+            musicToast('音乐加载较慢，正在切换备用线路…');
+        }
+        function showMusicHintOnce() {
+            if (musicPlayHinted) return;
+            musicPlayHinted = true;
+            musicToast('浏览器暂时拦截了音乐，点一下屏幕或「更多 → 恢复默认双曲循环」重试');
+        }
+        function audioReady(audio) { return !!audio && audio.readyState >= 2 && !audio.error; }
+        function markAudioFailed(audio, idx) {
+            if (!audio) return;
+            if (!audio.__xmasFailed) audio.__xmasFailed = {};
+            audio.__xmasFailed[idx] = true;
+        }
+        function nextMusicSource(audio, index) {
+            const sources = defaultTrackSources(index);
+            const failed = (audio && audio.__xmasFailed) || {};
+            const current = audio && typeof audio.__xmasSourceIdx === 'number' ? audio.__xmasSourceIdx : 0;
+            for (let i = 0; i < sources.length; i++) {
+                if (!failed[i] && i !== current) return i;
+            }
+            return -1;
+        }
+        function attachDefaultAudioEvents(audio) {
+            audio.addEventListener('ended', function () {
+                // 只处理当前默认播放器；切到自定义音乐后旧曲目的 ended 不生效。
+                if (musicSource === 'default' && musicAudio === this) playDefaultTrack(musicTrackIndex + 1);
+            });
+            audio.addEventListener('error', function () {
+                markAudioFailed(this, this.__xmasSourceIdx || 0);
+                if (musicSource === 'default' && musicAudio === this) advanceDefaultSource();
+            });
+            audio.addEventListener('canplay', function () {
+                if (musicSource === 'default' && musicAudio === this) clearMusicWatchdog();
+            });
+            audio.addEventListener('playing', function () {
+                if (musicSource === 'default' && musicAudio === this) {
+                    clearMusicWatchdog();
+                    musicExhausted = false;
+                    musicHasSwitchedLine = false;
+                }
+            });
+        }
+        function createDefaultAudio(index, srcIndex) {
+            const sources = defaultTrackSources(index);
+            if (!sources.length) return null;
+            const startIdx = Math.max(0, Math.min(sources.length - 1, srcIndex || 0));
+            const audio = new Audio();
+            audio.preload = 'auto';
+            audio.volume = 0.5;
+            audio.loop = false;
+            audio.setAttribute('playsinline', '');
+            audio.__xmasTrack = index;
+            audio.__xmasSourceIdx = startIdx;
+            audio.__xmasFailed = {};
+            attachDefaultAudioEvents(audio);
+            audio.src = sources[startIdx];
+            return audio;
+        }
+        function preloadDefaultTrack(index) {
+            if (index < 0 || index >= DEFAULT_MUSIC_PLAYLIST.length) return;
+            if (musicSource === 'default' && musicAudio && musicTrackIndex === index) return;
+            if (musicPreloads[index]) return;
+            const audio = createDefaultAudio(index, 0);
+            if (!audio) return;
+            musicPreloads[index] = { audio: audio };
+            try { audio.load(); } catch (e) {}
+        }
+        function takePreloadedTrack(index) {
+            const entry = musicPreloads[index];
+            if (!entry) return null;
+            delete musicPreloads[index];
+            const audio = entry.audio;
+            if (!audio) return null;
+            const failedCurrent = audio.__xmasFailed && audio.__xmasFailed[audio.__xmasSourceIdx || 0];
+            if (audio.error || failedCurrent) {
+                const nextIdx = nextMusicSource(audio, index);
+                if (nextIdx < 0) return null;
+                audio.__xmasSourceIdx = nextIdx;
+                try { audio.src = defaultTrackSources(index)[nextIdx]; audio.load(); } catch (e) {}
+            }
+            return audio;
+        }
+        function clearPreloadedDefaults() {
+            Object.keys(musicPreloads).forEach(function (key) {
+                const entry = musicPreloads[key];
+                if (!entry || !entry.audio) return;
+                try { entry.audio.pause(); } catch (e) {}
+                try { entry.audio.removeAttribute('src'); entry.audio.load(); } catch (e) {}
+            });
+            musicPreloads = {};
+        }
+        function armMusicWatchdog(audio) {
+            clearMusicWatchdog();
+            if (!audio) return;
+            musicWatchdog = setTimeout(function () {
+                musicWatchdog = 0;
+                if (musicSource !== 'default' || musicAudio !== audio) return;
+                if (audioReady(audio) || audio.currentTime > 0.2) return;
+                advanceDefaultSource();
+            }, 6500);
+        }
+        function advanceDefaultSource() {
+            if (musicSource !== 'default' || !musicAudio) return;
+            const audio = musicAudio;
+            const index = musicTrackIndex;
+            const current = audio.__xmasSourceIdx || 0;
+            markAudioFailed(audio, current);
+            const nextIdx = nextMusicSource(audio, index);
+            if (nextIdx < 0) {
+                musicExhausted = true;
+                clearMusicWatchdog();
+                musicToast('音乐加载失败，点一下屏幕重试，或在「更多」里恢复默认双曲循环');
+                return;
+            }
+            audio.__xmasSourceIdx = nextIdx;
+            try { audio.pause(); } catch (e) {}
+            try { audio.src = defaultTrackSources(index)[nextIdx]; audio.load(); } catch (e) {}
+            showMusicLineToast();
+            armMusicWatchdog(audio);
+            playMusicAudio();
+        }
         function playMusicAudio() {
             if (!musicAudio) return;
+            const audio = musicAudio;
+            const srcIdx = audio.__xmasSourceIdx || 0;
             try {
-                const p = musicAudio.play();
-                if (p && p.catch) p.catch(function () {});
-            } catch (e) {}
+                const p = audio.play();
+                if (p && p.catch) {
+                    p.catch(function (err) {
+                        const name = err && err.name;
+                        if (name === 'AbortError') return;
+                        if (musicAudio !== audio || (audio.__xmasSourceIdx || 0) !== srcIdx) return;
+                        if (name === 'NotAllowedError') { showMusicHintOnce(); return; }
+                        if (musicSource === 'default') advanceDefaultSource();
+                    });
+                }
+            } catch (e) {
+                if (musicSource === 'default') advanceDefaultSource();
+            }
         }
         function setMusicSource(src, source) {
+            clearMusicWatchdog();
+            clearPreloadedDefaults();
+            musicExhausted = false;
+            musicHasSwitchedLine = false;
             if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
             // src 可能是刚创建的新 blob URL，不能把正在使用的新地址一起 revoke 掉。
             if (musicUrl && musicUrl !== src) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
@@ -1659,31 +1825,29 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
             if (!total) return;
             musicTrackIndex = ((index % total) + total) % total;
             userAudio = null;
+            clearMusicWatchdog();
             if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
             if (musicUrl) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
             musicSource = 'default';
-            musicAudio = new Audio(DEFAULT_MUSIC_PLAYLIST[musicTrackIndex].url);
-            musicAudio.loop = false;
-            musicAudio.volume = 0.5;
-            musicAudio.preload = 'auto';
-            musicAudio.setAttribute('playsinline', '');
-            musicAudio.addEventListener('ended', function () {
-                // 只处理当前默认播放器；切到自定义音乐后旧曲目的 ended 不生效。
-                if (musicSource === 'default' && musicAudio === this) playDefaultTrack(musicTrackIndex + 1);
-            });
+            musicExhausted = false;
+            musicHasSwitchedLine = false;
+            let audio = takePreloadedTrack(musicTrackIndex);
+            if (!audio) audio = createDefaultAudio(musicTrackIndex, 0);
+            if (!audio) return;
+            musicAudio = audio;
+            if (audio.readyState < 2) armMusicWatchdog(audio);
             playMusicAudio();
-            // 预加载下一首，减少切歌间隙
-            try {
-                const next = new Audio();
-                next.preload = 'auto';
-                next.src = DEFAULT_MUSIC_PLAYLIST[(musicTrackIndex + 1) % total].url;
-            } catch (e) {}
+            // 预加载下一首并保留引用，避免被垃圾回收；切歌时几乎立即开始。
+            preloadDefaultTrack((musicTrackIndex + 1) % total);
         }
         function startDefaultMusic() {
             if (userAudio) { if (musicAudio) playMusicAudio(); return; }
             if (musicSource !== 'default' || !musicAudio) {
                 playDefaultTrack(0);
+            } else if (musicExhausted || !!musicAudio.error) {
+                playDefaultTrack(musicTrackIndex);
             } else {
+                if (musicAudio.readyState < 2) armMusicWatchdog(musicAudio);
                 playMusicAudio();
             }
         }
@@ -1700,6 +1864,10 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
         window.XmasUseDefaultMusic = function () { playDefaultTrack(0); };
         window.__xmasMusicNext = function () {
             if (musicSource === 'default') playDefaultTrack(musicTrackIndex + 1);
+        };
+        // 音乐加载失败后重试：从本地主线路重新开始。
+        window.__xmasMusicRetry = function () {
+            if (musicSource === 'default') playDefaultTrack(musicTrackIndex);
         };
         // 调试/测试用：跳到当前曲目结尾，用于验证真实 ended 事件会自动接下一首。
         window.__xmasMusicSeekEnd = function () {
@@ -1721,12 +1889,25 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
                 loop: musicAudio ? musicAudio.loop : null,
                 trackIndex: musicSource === 'default' ? musicTrackIndex : 0,
                 trackTitle: musicSource === 'default' ? DEFAULT_MUSIC_PLAYLIST[musicTrackIndex].title : '',
-                tracks: musicSource === 'default' ? DEFAULT_MUSIC_PLAYLIST.map(function (t) { return t.url; }) : []
+                tracks: musicSource === 'default' ? DEFAULT_MUSIC_PLAYLIST.map(function (t) { return t.url; }) : [],
+                sourceIndex: musicSource === 'default' && musicAudio ? (musicAudio.__xmasSourceIdx || 0) : 0,
+                exhausted: !!musicExhausted,
+                preloads: Object.keys(musicPreloads),
+                mirrors: DEFAULT_MUSIC_PLAYLIST.map(function (t) { return (t.mirrors || []).slice(); })
             };
         };
         // iOS/Safari 可能拦截非手势触发的 play()：任何一次触摸都尝试恢复默认或已选音乐
         document.addEventListener('pointerdown', function () {
-            if (musicAudio && musicAudio.paused && !document.documentElement.classList.contains('xmas-envelope-locked')) {
+            if (!musicAudio || !musicAudio.paused) return;
+            if (document.documentElement.classList.contains('xmas-envelope-locked')) return;
+            if (musicSource === 'default') {
+                if (musicExhausted || musicAudio.error) {
+                    playDefaultTrack(musicTrackIndex);
+                } else {
+                    if (musicAudio.readyState < 2) armMusicWatchdog(musicAudio);
+                    playMusicAudio();
+                }
+            } else {
                 playMusicAudio();
             }
         }, { passive: true });
