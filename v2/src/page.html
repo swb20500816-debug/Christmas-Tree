@@ -72,6 +72,8 @@
             border: 1px solid #5c4a35; color: #fff; font-family: inherit; box-sizing: border-box;
             border-radius: 6px;
         }
+        textarea.setup-letter { min-height: 96px; resize: vertical; line-height: 1.65; font-size: 15px; }
+        .setup-letter-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: #8f8069; }
         .file-input-wrapper { position: relative; overflow: hidden; display: inline-block; width: 100%; }
         .file-btn {
             border: 1px solid rgba(240, 200, 130, 0.50); color: #f5d9a4; background: transparent;
@@ -216,12 +218,13 @@ h1 { word-break: break-word; }
     <div id="setup-screen" class="fullscreen-overlay" style="z-index: 150; display: none;">
         <div class="setup-container">
             <h2 class="setup-title">圣 诞 设 置</h2>
-            <p class="setup-sub" style="font-size:13px; line-height:1.7; color:#a8967a;">先选好照片和祝福语，点开始就能看到树；照片和祝福语只保存在本机，下次打开会自动恢复；进入后自动播放经典圣诞歌。</p>
+            <p class="setup-sub" style="font-size:13px; line-height:1.7; color:#a8967a;">先写好信里的祝福语、选好照片，点开始就能看到树；内容只保存在本机，下次打开会自动恢复；进入后自动播放经典圣诞歌。</p>
             <p class="setup-restore" id="photo-restore-note" hidden></p>
 
             <div class="setup-group">
-                <label class="setup-label" for="greeting-input">祝福语（最多 25 个字）</label>
-                <input type="text" id="greeting-input" class="setup-input" placeholder="Merry Christmas" value="Merry Christmas" maxlength="25" autocomplete="off">
+                <label class="setup-label" for="letter-input">信里的祝福语（最多 800 字）</label>
+                <textarea id="letter-input" class="setup-input setup-letter" rows="3" maxlength="800" placeholder="写下你想对朋友说的话…" autocomplete="off">{{default_letter}}</textarea>
+                <p class="setup-letter-hint">这段话会写在信封里的信纸上，每一行是一段；树顶标题固定为 Merry Christmas。</p>
             </div>
 
             <div class="setup-group">
@@ -288,6 +291,13 @@ h1 { word-break: break-word; }
         const DEMO = new URLSearchParams(location.search).has('demo');
         window.__xmasDemo = DEMO;
 
+        // NFC 专属页：?to=<slug> 从 friends/<slug>.json 读取固定的信件正文与照片。
+        const FRIEND_SLUG = (new URLSearchParams(location.search).get('to') || '').trim();
+        const FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+        window.__xmasFriendProfile = null;
+        window.__xmasFriendProfileError = '';
+        window.__xmasFriendReady = Promise.resolve(null);
+
         // 开场动画状态：旋转光辉自下而上 → 粒子汇入成树 → 照片逐张挂上
         const INTRO = {
             running: false, done: false, paused: false, skip: false,
@@ -303,27 +313,47 @@ h1 { word-break: break-word; }
             } catch (e) {}
         })();
 
-        // --- 本机记忆：祝福语 localStorage、照片 IndexedDB（只保存本机，不上传） ---
-        // 刷新/再次打开时可以把上次的照片和祝福语恢复到设置页；照片会限制数量并校验 data URL。
-        const XMAS_MEMORY_GREETING_KEY = 'xmas-v2-memory-greeting-v1';
+        // --- 本机记忆：信件正文 localStorage、照片 IndexedDB（只保存本机，不上传） ---
+        // 通用页刷新/再次打开时恢复上次的信和照片；?to=<slug> 的专属页固定读取 friends/<slug>.json，不读写本机记忆。
+        const XMAS_MEMORY_LETTER_KEY = 'xmas-v2-memory-letter-v1';
         const XMAS_MEMORY_DB = 'xmas-v2-memory';
         const XMAS_MEMORY_STORE = 'photos';
+        const XMAS_LETTER_MAX = 800;
+        const letterInputEl = document.getElementById('letter-input');
         let userTouchedPhotos = false;
-        let userTouchedGreeting = false;
+        let userTouchedLetter = false;
         let memorySaveChain = Promise.resolve();
 
-        function readSavedGreeting() {
+        function tidyLetter(value) {
+            return String(value == null ? '' : value)
+                .replace(/\r\n?/g, '\n')
+                .replace(/[ \t]+\n/g, '\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim()
+                .slice(0, XMAS_LETTER_MAX);
+        }
+        function defaultLetterText() {
+            if (!letterInputEl) return '';
+            return tidyLetter(letterInputEl.defaultValue || letterInputEl.textContent || '');
+        }
+        function readSavedLetter() {
             try {
-                const v = localStorage.getItem(XMAS_MEMORY_GREETING_KEY);
-                return v ? String(v).trim().slice(0, 25) : '';
+                const v = localStorage.getItem(XMAS_MEMORY_LETTER_KEY);
+                return v ? tidyLetter(v) : '';
             } catch (e) { return ''; }
         }
-        function writeSavedGreeting(value) {
+        function writeSavedLetter(value) {
+            if (window.__xmasFriendProfile) return;
             try {
-                const v = String(value || '').trim().slice(0, 25);
-                if (v) localStorage.setItem(XMAS_MEMORY_GREETING_KEY, v);
-                else localStorage.removeItem(XMAS_MEMORY_GREETING_KEY);
+                const v = tidyLetter(value);
+                if (v) localStorage.setItem(XMAS_MEMORY_LETTER_KEY, v);
+                else localStorage.removeItem(XMAS_MEMORY_LETTER_KEY);
             } catch (e) {}
+        }
+        function syncLetterToEnvelope() {
+            if (!letterInputEl) return;
+            const text = tidyLetter(letterInputEl.value) || defaultLetterText();
+            if (window.XmasSetLetter) window.XmasSetLetter(text);
         }
         function sanitizeMemoryPhotos(list) {
             if (!Array.isArray(list)) return [];
@@ -368,6 +398,7 @@ h1 { word-break: break-word; }
             finally { if (db) { try { db.close(); } catch (e) {} } }
         }
         async function writeSavedPhotos(photos) {
+            if (window.__xmasFriendProfile) return;
             let db = null;
             try {
                 db = await openMemoryDb();
@@ -415,46 +446,102 @@ h1 { word-break: break-word; }
             if (pi) pi.value = '';
             updateSetupPhotoUi();
             setMemoryNote('');
+            if (!window.__xmasFriendProfile) queueMemorySave(function () { return writeSavedPhotos([]); });
         };
-        window.XmasSaveGreeting = function (value) {
-            writeSavedGreeting(value);
+        window.XmasSaveLetter = function (value) {
+            const v = tidyLetter(value);
+            writeSavedLetter(v);
+            // 以保存值为准：同步设置页输入框和信封信纸，避免菜单里改完信件后信封仍显示旧内容。
+            if (letterInputEl && v) letterInputEl.value = v;
+            if (window.XmasSetLetter) window.XmasSetLetter(v || defaultLetterText());
         };
         window.XmasSyncMemoryPhotos = function () {
             const list = window.__xmasGetPhotos ? window.__xmasGetPhotos() : [];
             return queueMemorySave(function () { return writeSavedPhotos(list); });
         };
         window.__xmasMemoryClear = function () {
-            writeSavedGreeting('');
+            try { localStorage.removeItem(XMAS_MEMORY_LETTER_KEY); } catch (e) {}
+            try { localStorage.removeItem('xmas-v2-memory-greeting-v1'); } catch (e) {}
             return queueMemorySave(function () { return writeSavedPhotos([]); });
         };
         window.__xmasMemoryFlush = function () { return memorySaveChain; };
         window.__xmasMemoryGet = async function () {
-            return { greeting: readSavedGreeting(), photos: await readSavedPhotos() };
+            return { letter: readSavedLetter(), photos: await readSavedPhotos() };
         };
-        const greetingInputEl = document.getElementById('greeting-input');
-        if (greetingInputEl) {
-            greetingInputEl.addEventListener('input', function () { userTouchedGreeting = true; });
+        if (letterInputEl) {
+            letterInputEl.addEventListener('input', function () {
+                userTouchedLetter = true;
+                setMemoryNote('');
+                syncLetterToEnvelope();
+            });
         }
-        // 恢复上一次保存的内容：不覆盖用户已经手动选择/输入的内容。
+
+        // 专属页：?to=<slug> 读取 friends/<slug>.json；失败时显示通用页面并提示。
+        if (FRIEND_SLUG) {
+            window.__xmasFriendReady = (async function loadFriendProfile() {
+                try {
+                    if (!FRIEND_SLUG_RE.test(FRIEND_SLUG)) throw new Error('专属标识格式不正确');
+                    const encoded = encodeURIComponent(FRIEND_SLUG);
+                    // 优先读本站 friends/；也兼容直接把 JSON 放到 main 分支 v2/friends/ 的情况（无需重新部署 gh-pages）。
+                    const sources = [
+                        './friends/' + encoded + '.json',
+                        'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/friends/' + encoded + '.json',
+                        'https://raw.githubusercontent.com/swb20500816-debug/Christmas-Tree/main/v2/friends/' + encoded + '.json'
+                    ];
+                    let lastErr = null;
+                    for (const source of sources) {
+                        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 3500);
+                        try {
+                            const res = await fetch(source, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+                            clearTimeout(timer);
+                            if (!res.ok) { lastErr = new Error('HTTP ' + res.status); continue; }
+                            const data = await res.json();
+                            const letter = tidyLetter(data && data.letter);
+                            const photos = sanitizeMemoryPhotos(data && data.photos);
+                            if (!letter && !photos.length) { lastErr = new Error('专属内容为空'); continue; }
+                            const profile = { slug: FRIEND_SLUG, letter: letter || defaultLetterText(), photos: photos };
+                            window.__xmasFriendProfile = profile;
+                            document.documentElement.classList.add('xmas-fixed-profile');
+                            if (letterInputEl) letterInputEl.value = profile.letter;
+                            selectedPhotos = photos.slice();
+                            updateSetupPhotoUi();
+                            setMemoryNote('');
+                            syncLetterToEnvelope();
+                            return profile;
+                        } catch (e) { clearTimeout(timer); lastErr = e; }
+                    }
+                    throw lastErr || new Error('专属页加载失败');
+                } catch (e) {
+                    window.__xmasFriendProfileError = String(e && e.message ? e.message : e);
+                    return null;
+                }
+            })();
+        }
+        // 恢复上一次保存的内容：不覆盖用户已经手动选择/输入的内容；专属页忽略本机记忆。
         window.__xmasMemoryReady = (async function restoreMemory() {
+            if (FRIEND_SLUG) {
+                try { await window.__xmasFriendReady; } catch (e) {}
+                if (window.__xmasFriendProfile) return true;
+            }
             try {
-                const savedGreeting = readSavedGreeting();
-                if (savedGreeting && greetingInputEl && !userTouchedGreeting) greetingInputEl.value = savedGreeting;
+                const savedLetter = readSavedLetter();
+                if (savedLetter && letterInputEl && !userTouchedLetter) letterInputEl.value = savedLetter;
                 const photos = await readSavedPhotos();
                 if (photos.length && !userTouchedPhotos && !started) {
                     selectedPhotos = photos.slice(0, XMAS_MAX_PHOTOS);
                     updateSetupPhotoUi();
                 }
-                if (!started && (savedGreeting || selectedPhotos.length)) {
+                if (!started && (savedLetter || selectedPhotos.length)) {
                     const bits = [];
-                    if (savedGreeting) bits.push('祝福语');
+                    if (savedLetter) bits.push('信件');
                     if (selectedPhotos.length) bits.push(' ' + selectedPhotos.length + ' 张照片');
                     setMemoryNote('已恢复上次保存的' + bits.join('和') + '，点「开始」即可继续；也可以重新选择或清空。');
                 }
+                if (savedLetter && !userTouchedLetter) syncLetterToEnvelope();
             } catch (e) {}
             return true;
         })();
-
 
         // 兜底：任何脚本异常都直接显示在加载页上，避免"打开是一片黑、不知道哪出错"
         window.addEventListener('error', function (e) {
@@ -504,6 +591,8 @@ h1 { word-break: break-word; }
         // --- PHASE 2: SHOW SETUP / SKIP ---
         window.__xmasShowSetup = function () {
             if (started) return;
+            // 专属页已经准备好了信件和照片，直接进树，不再显示设置页。
+            if (window.__xmasFriendProfile) { window.__xmasStartWithoutSetup(); return; }
             hideSystemLoader();
             const setup = document.getElementById('setup-screen');
             if (!setup) return;
@@ -524,8 +613,8 @@ h1 { word-break: break-word; }
             const setup = document.getElementById('setup-screen');
             if (setup) setup.style.display = 'none';
             const titleEl = document.getElementById('main-title');
-            const gi = document.getElementById('greeting-input');
-            if (titleEl) titleEl.innerText = (gi && gi.value ? gi.value.trim().slice(0, 25) : '') || 'Merry Christmas';
+            if (titleEl) titleEl.innerText = 'Merry Christmas';
+            syncLetterToEnvelope();
             document.documentElement.classList.add('xmas-started');
             if (window.startIntro) window.startIntro();
             else if (window.activateInteraction) window.activateInteraction();
@@ -713,9 +802,9 @@ h1 { word-break: break-word; }
             if (startBtn) startBtn.innerText = '正 在 挂 上 照 片…';
             try { if (window.__xmasMemoryReady) await window.__xmasMemoryReady; } catch (e) {}
             try { await photoTask; } catch (e) {}
-            const greeting = (document.getElementById('greeting-input').value || '').trim().slice(0, 25) || 'Merry Christmas';
-            window.XmasSaveGreeting(greeting);
-            document.getElementById('main-title').innerText = greeting;
+            const letter = tidyLetter(letterInputEl && letterInputEl.value ? letterInputEl.value : defaultLetterText()) || defaultLetterText();
+            window.XmasSaveLetter(letter);
+            syncLetterToEnvelope();
 
             if (musicAudio && musicAudio.paused) playMusicAudio();
 
@@ -2159,7 +2248,7 @@ h1 { word-break: break-word; }
                 if (!STATE.interactionEnabled) return;
                 if (event.button !== undefined && event.button !== 0) return;
                 const target = event.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #xmas-friend-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
                     return;
                 }
 
@@ -2207,7 +2296,7 @@ h1 { word-break: break-word; }
                 }
                 if (!STATE.interactionEnabled) return;
                 const target = e.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #xmas-friend-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
                     return;
                 }
                 lastTouchAt = Date.now();

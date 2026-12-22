@@ -185,6 +185,56 @@
     }
   }
 
+  // 信纸正文可以在运行时更新：设置页/「更多」编辑的就是这里的内容。
+  function getLetterBody() {
+    return root.querySelector('.xmas-envelope__letter-body');
+  }
+  function splitLetterLines(text) {
+    var normalized = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+    var raw = normalized.split(/\n+/);
+    var lines = [];
+    for (var i = 0; i < raw.length; i += 1) {
+      var line = raw[i].replace(/^\s+|\s+$/g, '');
+      if (line) lines.push(line);
+    }
+    return lines;
+  }
+  window.XmasGetLetter = function () {
+    var body = getLetterBody();
+    if (!body) return '';
+    try {
+      var ps = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('p') : null;
+      if (ps && ps.length) {
+        var out = [];
+        for (var i = 0; i < ps.length; i += 1) {
+          var t = ps[i].textContent == null ? '' : String(ps[i].textContent).trim();
+          if (t) out.push(t);
+        }
+        if (out.length) return out.join('\n\n');
+      }
+      return body.textContent == null ? '' : String(body.textContent).trim();
+    } catch (ignored) {
+      return '';
+    }
+  };
+  window.XmasSetLetter = function (text) {
+    var body = getLetterBody();
+    if (!body) return false;
+    var lines = splitLetterLines(text);
+    if (!lines.length) return false;
+    try {
+      while (body.firstChild) body.removeChild(body.firstChild);
+      for (var i = 0; i < lines.length; i += 1) {
+        var p = document.createElement('p');
+        p.textContent = lines[i];
+        body.appendChild(p);
+      }
+      return true;
+    } catch (ignored) {
+      return false;
+    }
+  };
+
   openButton.addEventListener('click', openEnvelope);
   skipButton.addEventListener('click', function () { closeEnvelope(); });
   closeButton.addEventListener('click', function () { closeEnvelope(); });

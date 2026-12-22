@@ -151,38 +151,123 @@
     });
   }
 
-  /* ---------- 5. 编辑祝福语弹窗 ---------- */
+  /* ---------- 5. 编辑信件祝福语 / 朋友专属页弹窗 ---------- */
   var modal = document.getElementById('xmas-modal');
-  var greetingEdit = document.getElementById('xmas-greeting-edit');
-  var mainTitle = document.getElementById('main-title');
-  function openGreetingModal() {
-    if (!modal || !greetingEdit) return;
-    greetingEdit.value = (mainTitle && mainTitle.textContent.trim()) || 'Merry Christmas';
+  var letterEdit = document.getElementById('xmas-letter-edit');
+  function openLetterModal() {
+    if (window.__xmasFriendProfile) return;
+    if (!modal || !letterEdit) return;
+    var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
+    if (!current) {
+      var li = document.getElementById('letter-input');
+      current = li ? li.value : '';
+    }
+    letterEdit.value = current;
     modal.hidden = false;
-    setTimeout(function () { greetingEdit.focus(); if (greetingEdit.select) greetingEdit.select(); }, 60);
+    setTimeout(function () { letterEdit.focus(); try { letterEdit.setSelectionRange(letterEdit.value.length, letterEdit.value.length); } catch (e) {} }, 60);
   }
-  function closeGreetingModal() {
+  function closeLetterModal() {
     if (modal) modal.hidden = true;
   }
-  function saveGreeting() {
-    if (!greetingEdit) return;
-    var value = (greetingEdit.value || '').trim().slice(0, 25);
-    if (!value) value = 'Merry Christmas';
-    if (mainTitle) mainTitle.textContent = value;
-    if (window.XmasSaveGreeting) window.XmasSaveGreeting(value);
-    closeGreetingModal();
-    toast('祝福语已更新');
+  function saveLetter() {
+    if (!letterEdit) return;
+    var value = (letterEdit.value || '').trim().slice(0, 800);
+    if (!value) { toast('信纸正文不能为空'); return; }
+    if (window.XmasSaveLetter) window.XmasSaveLetter(value);
+    var li = document.getElementById('letter-input');
+    if (li) li.value = value;
+    closeLetterModal();
+    toast('信件祝福语已更新');
   }
   var editSave = document.getElementById('xmas-edit-save');
   var editCancel = document.getElementById('xmas-edit-cancel');
-  if (editSave) editSave.addEventListener('click', saveGreeting);
-  if (editCancel) editCancel.addEventListener('click', closeGreetingModal);
+  if (editSave) editSave.addEventListener('click', saveLetter);
+  if (editCancel) editCancel.addEventListener('click', closeLetterModal);
   if (modal) {
-    modal.addEventListener('click', function (e) { if (e.target === modal) closeGreetingModal(); });
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeLetterModal(); });
   }
-  if (greetingEdit) {
-    greetingEdit.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); saveGreeting(); }
+  if (letterEdit) {
+    letterEdit.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveLetter(); }
+    });
+  }
+
+  // 朋友专属页：把当前信件和照片导出成 <slug>.json；链接为 ?to=<slug>。
+  var friendModal = document.getElementById('xmas-friend-modal');
+  var friendSlug = document.getElementById('xmas-friend-slug');
+  var friendLetter = document.getElementById('xmas-friend-letter');
+  var friendNote = document.getElementById('xmas-friend-photos-note');
+  var friendLink = document.getElementById('xmas-friend-link');
+  var friendExportBtn = document.getElementById('xmas-friend-export');
+  var friendCopyBtn = document.getElementById('xmas-friend-copy');
+  var friendCancelBtn = document.getElementById('xmas-friend-cancel');
+  function defaultFriendSlug() {
+    var d = new Date();
+    var mm = String(d.getMonth() + 1);
+    var dd = String(d.getDate());
+    if (mm.length < 2) mm = '0' + mm;
+    if (dd.length < 2) dd = '0' + dd;
+    return 'friend-' + String(d.getFullYear()).slice(2) + mm + dd + '-' + Math.random().toString(36).slice(2, 6);
+  }
+  function openFriendModal() {
+    if (window.__xmasFriendProfile) return;
+    if (!friendModal) return;
+    if (friendSlug && !friendSlug.value) friendSlug.value = defaultFriendSlug();
+    if (friendLetter) {
+      var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
+      if (!current) { var li = document.getElementById('letter-input'); current = li ? li.value : ''; }
+      friendLetter.value = current;
+    }
+    if (friendNote) {
+      var n = window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0;
+      friendNote.textContent = n
+        ? '将使用当前树上的 ' + n + ' 张照片（已压缩到安全尺寸），朋友打开就能看到。'
+        : '当前树上没有照片：可以只导出文字信件；想要带照片的专属页，请先关闭本窗，点底部「＋ 照片」挂好照片后再导出。';
+    }
+    if (friendLink) friendLink.textContent = '—';
+    friendModal.hidden = false;
+    setTimeout(function () { if (friendSlug) friendSlug.focus(); }, 60);
+  }
+  function closeFriendModal() {
+    if (friendModal) friendModal.hidden = true;
+  }
+  function exportFriendProfile() {
+    if (!friendModal) return;
+    var slug = (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(slug)) {
+      toast('专属标识只能用英文、数字、短横线，且以英文或数字开头');
+      return;
+    }
+    var letter = (friendLetter && friendLetter.value ? friendLetter.value : '').trim().slice(0, 800);
+    if (!letter) { toast('请先填写信纸正文'); return; }
+    var photos = window.__xmasGetPhotos ? window.__xmasGetPhotos() : [];
+    var data = { slug: slug, letter: letter, photos: photos, createdAt: new Date().toISOString() };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = slug + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+    if (friendLink) friendLink.textContent = new URL('./?to=' + encodeURIComponent(slug), location.href).href;
+    toast('已导出 ' + slug + '.json，请放到 v2/friends/ 目录');
+  }
+  if (friendExportBtn) friendExportBtn.addEventListener('click', exportFriendProfile);
+  if (friendCancelBtn) friendCancelBtn.addEventListener('click', closeFriendModal);
+  if (friendModal) {
+    friendModal.addEventListener('click', function (e) { if (e.target === friendModal) closeFriendModal(); });
+  }
+  if (friendCopyBtn) {
+    friendCopyBtn.addEventListener('click', function () {
+      var link = friendLink ? friendLink.textContent : '';
+      if (!link || link === '—') { toast('请先点「导出朋友文件」'); return; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(function () { toast('专属链接已复制'); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
+      } else {
+        toast('当前浏览器不支持自动复制，请长按链接手动复制');
+      }
     });
   }
 
@@ -231,7 +316,8 @@
     if (hidden) docEl.classList.add('xmas-ui-hidden');
     else docEl.classList.remove('xmas-ui-hidden');
     setMenu(false);
-    closeGreetingModal();
+    closeLetterModal();
+    closeFriendModal();
   }
   var restoreBtn = document.getElementById('xmas-restore');
   if (restoreBtn) restoreBtn.addEventListener('click', function () { setUiHidden(false); });
@@ -241,7 +327,8 @@
       if (!actionEl) return;
       var action = actionEl.getAttribute('data-xmas-action');
       setMenu(false);
-      if (action === 'edit-greeting') openGreetingModal();
+      if (action === 'edit-letter') openLetterModal();
+      else if (action === 'friend-export') openFriendModal();
       else if (action === 'music') { var mi = document.getElementById('live-music-input'); if (mi) mi.click(); }
       else if (action === 'music-default') {
         if (window.XmasUseDefaultMusic) {
@@ -252,9 +339,10 @@
         }
       }
       else if (action === 'clear-memory') {
-        if (window.confirm && !window.confirm('清除本机保存的照片和祝福语？当前画面不会改变，下次打开不再自动恢复。')) return;
+        if (window.__xmasFriendProfile) return;
+        if (window.confirm && !window.confirm('清除本机保存的照片和信件祝福语？当前画面不会改变，下次打开不再自动恢复。')) return;
         if (window.__xmasMemoryClear) {
-          window.__xmasMemoryClear().then(function () { toast('已清除本机保存的照片和祝福语'); });
+          window.__xmasMemoryClear().then(function () { toast('已清除本机保存的照片和信件'); });
         } else {
           toast('当前环境不支持清除本机记录');
         }
@@ -270,11 +358,20 @@
     var tag = (e.target && e.target.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.key === 'Escape') {
-      if (modal && !modal.hidden) closeGreetingModal();
+      if (friendModal && !friendModal.hidden) closeFriendModal();
+      else if (modal && !modal.hidden) closeLetterModal();
       else if (menu && !menu.hidden) setMenu(false);
     }
     if (e.key === 'h' || e.key === 'H') {
       setUiHidden(!docEl.classList.contains('xmas-ui-hidden'));
     }
   });
+
+  // 专属页加载结果提示（异步 fetch 完成后）
+  if (window.__xmasMemoryReady && window.__xmasMemoryReady.then) {
+    window.__xmasMemoryReady.then(function () {
+      if (window.__xmasFriendProfile) toast('已打开 ' + window.__xmasFriendProfile.slug + ' 的专属圣诞信');
+      else if (window.__xmasFriendProfileError) toast('专属页加载失败，已显示通用页面');
+    });
+  }
 })();

@@ -6,10 +6,11 @@
 </div>
 
 <div id="xmas-menu" role="menu" aria-label="更多设置" hidden>
-  <button type="button" role="menuitem" data-xmas-action="edit-greeting">编辑祝福语</button>
+  <button type="button" role="menuitem" data-xmas-action="edit-letter">编辑信件祝福语</button>
+  <button type="button" role="menuitem" data-xmas-action="friend-export">制作朋友专属页</button>
   <button type="button" role="menuitem" data-xmas-action="music">选择背景音乐（自定义）</button>
   <button type="button" role="menuitem" data-xmas-action="music-default">恢复默认双曲循环</button>
-  <button type="button" role="menuitem" data-xmas-action="clear-memory">清除本机保存的照片与祝福</button>
+  <button type="button" role="menuitem" data-xmas-action="clear-memory">清除本机保存的照片与信件</button>
   <button type="button" role="menuitem" data-xmas-action="camera">开启摄像头手势</button>
   <button type="button" role="menuitem" data-xmas-action="camera-preview">隐藏摄像头预览</button>
   <button type="button" role="menuitem" data-xmas-action="fullscreen">全屏显示</button>
@@ -18,12 +19,34 @@
 
 <div id="xmas-modal" hidden>
   <div class="xmas-modal-card" role="dialog" aria-modal="true" aria-labelledby="xmas-modal-title">
-    <h2 id="xmas-modal-title">祝福语</h2>
-    <p>最多 25 个字，会显示在圣诞树顶部。</p>
-    <input id="xmas-greeting-edit" type="text" maxlength="25" placeholder="Merry Christmas" autocomplete="off">
+    <h2 id="xmas-modal-title">信件祝福语</h2>
+    <p>最多 800 字，会写在信封里的信纸上；每一行是一段。树顶标题固定为 Merry Christmas。</p>
+    <textarea id="xmas-letter-edit" class="xmas-letter-edit" rows="6" maxlength="800" placeholder="写下你想对朋友说的话…"></textarea>
     <div class="xmas-modal-actions">
       <button type="button" id="xmas-edit-cancel">取消</button>
       <button type="button" id="xmas-edit-save" class="xmas-primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-friend-modal" hidden>
+  <div class="xmas-modal-card xmas-friend-card" role="dialog" aria-modal="true" aria-labelledby="xmas-friend-title">
+    <h2 id="xmas-friend-title">制作朋友专属页</h2>
+    <p class="xmas-friend-help">把信件和照片固定成给某位朋友的专属页：朋友打开链接只看到你准备的内容，不能改你的信件和照片。通用链接则相反，每个人在自己手机上打开都可以自己选照片、写祝福，内容只保存在各自本机。</p>
+    <label for="xmas-friend-slug">专属标识（英文/数字/短横线，用于链接和文件名）</label>
+    <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
+    <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
+    <textarea id="xmas-friend-letter" class="xmas-letter-edit" rows="5" maxlength="800" placeholder="写下想对朋友说的话…"></textarea>
+    <p class="xmas-friend-note" id="xmas-friend-photos-note"></p>
+    <ol class="xmas-friend-steps">
+      <li>点「导出朋友文件」，下载 <code>标识.json</code>。</li>
+      <li>把文件发给我帮你放到仓库（或自行放到 <code>xmas-v2/friends/</code> 后重新构建部署）。</li>
+      <li>把下面的专属链接写入 NFC 芯片或发给朋友；文件上线后打开即固定显示这份内容。</li>
+    </ol>
+    <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button></p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-friend-cancel">关闭</button>
+      <button type="button" id="xmas-friend-export" class="xmas-primary">导出朋友文件</button>
     </div>
   </div>
 </div>

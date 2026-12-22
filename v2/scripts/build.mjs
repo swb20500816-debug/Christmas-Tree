@@ -47,6 +47,13 @@ function renderEnvelope() {
     return values[key];
   });
 }
+function defaultLetterText() {
+  const letter = JSON.parse(read(here('letter.json')));
+  const paragraphs = (Array.isArray(letter.paragraphs) ? letter.paragraphs : [])
+    .filter((value) => typeof value === 'string' && value.trim());
+  if (!paragraphs.length) throw new Error('letter.json 的 paragraphs 至少需要一段');
+  return paragraphs.join('\n\n');
+}
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -63,9 +70,12 @@ copyFileSync(upstream('LICENSE'), join(OUT, 'licenses', 'starlit-LICENSE'));
 copyFileSync(upstream('NOTICE'), join(OUT, 'licenses', 'starlit-NOTICE'));
 copyFileSync(upstream('UPSTREAM-README.md'), join(OUT, 'licenses', 'starlit-README.md'));
 copyFileSync(upstream('vendor/three/LICENSE'), join(OUT, 'licenses', 'three-LICENSE'));
+const friendsDir = join(root, 'friends');
+if (existsSync(friendsDir)) cpSync(friendsDir, join(OUT, 'friends'), { recursive: true });
 
 // 2) 主页面：注入信封 + 合并版样式/结构/脚本（只改内存，不回写源文件）
 let page = read(here('page.html'));
+page = replaceOnce(page, /\{\{default_letter\}\}/, () => escapeHtml(defaultLetterText()), '默认信件正文占位符');
 const envCss = read(here('envelope.css'));
 const v2Css = read(here('v2.css'));
 if (/<\/style/i.test(envCss) || /<\/style/i.test(v2Css)) throw new Error('CSS 里不能出现 </style');
@@ -96,6 +106,10 @@ for (const [label, needle] of [
   ['默认音乐 2', './assets/all-i-want-for-christmas-is-you.mp3'],
   ['默认双曲说明', 'All I Want for Christmas Is You'],
   ['恢复默认双曲循环', 'data-xmas-action="music-default"'],
+  ['信件正文输入', 'id="letter-input"'],
+  ['朋友专属页菜单', 'data-xmas-action="friend-export"'],
+  ['朋友专属链接', 'id="xmas-friend-link"'],
+  ['固定标题', 'id="main-title"'],
 ]) {
   if (!page.includes(needle)) throw new Error(`缺少 ${label}：${needle}`);
 }
