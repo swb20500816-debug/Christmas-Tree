@@ -484,16 +484,16 @@ h1 { word-break: break-word; }
                     const encoded = encodeURIComponent(FRIEND_SLUG);
                     // 优先读本站 friends/；也兼容直接把 JSON 放到 main 分支 v2/friends/ 的情况（无需重新部署 gh-pages）。
                     const sources = [
-                        './friends/' + encoded + '.json',
-                        'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/friends/' + encoded + '.json',
-                        'https://raw.githubusercontent.com/swb20500816-debug/Christmas-Tree/main/v2/friends/' + encoded + '.json'
+                        { url: './friends/' + encoded + '.json?v=' + Date.now(), timeout: 15000 },
+                        { url: 'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/friends/' + encoded + '.json', timeout: 4500 },
+                        { url: 'https://raw.githubusercontent.com/swb20500816-debug/Christmas-Tree/main/v2/friends/' + encoded + '.json', timeout: 4500 }
                     ];
                     let lastErr = null;
                     for (const source of sources) {
                         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 3500);
+                        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, source.timeout);
                         try {
-                            const res = await fetch(source, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+                            const res = await fetch(source.url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
                             clearTimeout(timer);
                             if (!res.ok) { lastErr = new Error('HTTP ' + res.status); continue; }
                             const data = await res.json();
