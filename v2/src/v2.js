@@ -169,6 +169,7 @@
     var value = (greetingEdit.value || '').trim().slice(0, 25);
     if (!value) value = 'Merry Christmas';
     if (mainTitle) mainTitle.textContent = value;
+    if (window.XmasSaveGreeting) window.XmasSaveGreeting(value);
     closeGreetingModal();
     toast('祝福语已更新');
   }
@@ -248,6 +249,14 @@
           toast('已恢复默认双曲循环');
         } else {
           toast('当前环境不支持切换音乐');
+        }
+      }
+      else if (action === 'clear-memory') {
+        if (window.confirm && !window.confirm('清除本机保存的照片和祝福语？当前画面不会改变，下次打开不再自动恢复。')) return;
+        if (window.__xmasMemoryClear) {
+          window.__xmasMemoryClear().then(function () { toast('已清除本机保存的照片和祝福语'); });
+        } else {
+          toast('当前环境不支持清除本机记录');
         }
       }
       else if (action === 'camera') enableCameraFromMenu();
