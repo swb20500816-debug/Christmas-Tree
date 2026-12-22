@@ -942,8 +942,9 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-friend-link-row button {
   min-height: 36px; padding: 6px 14px; border-radius: 999px;
   border: 1px solid rgba(240, 194, 122, .3); background: rgba(240, 194, 122, .08); color: #ebd9bc;
-  font: inherit; font-size: 13px; cursor: pointer;
+  font: inherit; font-size: 13px; cursor: pointer; flex: 0 0 auto; white-space: nowrap;
 }
+.xmas-friend-link-row button:disabled { opacity: .55; cursor: wait; }
 /* 专属页固定内容：隐藏会改动内容或导出的入口 */
 html.xmas-fixed-profile [data-xmas-action="edit-letter"],
 html.xmas-fixed-profile [data-xmas-action="friend-export"],
@@ -1892,7 +1893,7 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
 <div id="xmas-friend-modal" hidden>
   <div class="xmas-modal-card xmas-friend-card" role="dialog" aria-modal="true" aria-labelledby="xmas-friend-title">
     <h2 id="xmas-friend-title">制作朋友专属页</h2>
-    <p class="xmas-friend-help">把信件和照片固定成给某位朋友的专属页：朋友打开链接只看到你准备的内容，不能改你的信件和照片。通用链接则相反，每个人在自己手机上打开都可以自己选照片、写祝福，内容只保存在各自本机。</p>
+    <p class="xmas-friend-help">把信件和照片固定成给某位朋友的专属页：朋友打开链接只看到你准备的内容，不能改你的信件和照片。通用链接则相反，每个人在自己手机上打开都可以自己选照片、写祝福，内容只保存在各自本机。安卓 Chrome / Edge 上还可以点「写入 NFC」把链接直接写进 NFC 标签。</p>
     <label for="xmas-friend-slug">专属标识（英文/数字/短横线，用于链接和文件名）</label>
     <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
     <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
@@ -1901,9 +1902,10 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
     <ol class="xmas-friend-steps">
       <li>点「导出朋友文件」，下载 <code>标识.json</code>。</li>
       <li>把文件发给我帮你放到仓库（或自行放到 <code>xmas-v2/friends/</code> 后重新构建部署）。</li>
-      <li>把下面的专属链接写入 NFC 芯片或发给朋友；文件上线后打开即固定显示这份内容。</li>
+      <li>点「写入 NFC」把链接写入标签（需安卓 Chrome / Edge 等支持 Web NFC 的浏览器），或复制链接发给朋友；文件上线后打开即固定显示这份内容。</li>
     </ol>
-    <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button></p>
+    <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button><button type="button" id="xmas-friend-nfc">写入 NFC</button></p>
+    <p class="xmas-friend-link-row"><span>通用主页链接（每个朋友各自填写，内容只存各自手机）：</span><code id="xmas-home-link">—</code><button type="button" id="xmas-home-copy">复制</button><button type="button" id="xmas-home-nfc">写入 NFC</button></p>
     <div class="xmas-modal-actions">
       <button type="button" id="xmas-friend-cancel">关闭</button>
       <button type="button" id="xmas-friend-export" class="xmas-primary">导出朋友文件</button>
@@ -4235,7 +4237,30 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
   var friendLink = document.getElementById('xmas-friend-link');
   var friendExportBtn = document.getElementById('xmas-friend-export');
   var friendCopyBtn = document.getElementById('xmas-friend-copy');
+  var friendNfcBtn = document.getElementById('xmas-friend-nfc');
   var friendCancelBtn = document.getElementById('xmas-friend-cancel');
+  var homeLink = document.getElementById('xmas-home-link');
+  var homeCopyBtn = document.getElementById('xmas-home-copy');
+  var homeNfcBtn = document.getElementById('xmas-home-nfc');
+  var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+  function friendSlugValue() {
+    return (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
+  }
+  function friendLinkUrl() {
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) return '';
+    return new URL('./?to=' + encodeURIComponent(slug), location.href).href;
+  }
+  function homeLinkUrl() {
+    return new URL('./', location.href).href;
+  }
+  function updateFriendLinkPreview() {
+    var url = friendLinkUrl();
+    if (friendLink) friendLink.textContent = url || '—';
+    if (homeLink) homeLink.textContent = homeLinkUrl();
+    return url;
+  }
+  if (friendSlug) friendSlug.addEventListener('input', updateFriendLinkPreview);
   function defaultFriendSlug() {
     var d = new Date();
     var mm = String(d.getMonth() + 1);
@@ -4259,7 +4284,7 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
         ? '将使用当前树上的 ' + n + ' 张照片（已压缩到安全尺寸），朋友打开就能看到。'
         : '当前树上没有照片：可以只导出文字信件；想要带照片的专属页，请先关闭本窗，点底部「＋ 照片」挂好照片后再导出。';
     }
-    if (friendLink) friendLink.textContent = '—';
+    updateFriendLinkPreview();
     friendModal.hidden = false;
     setTimeout(function () { if (friendSlug) friendSlug.focus(); }, 60);
   }
@@ -4268,8 +4293,8 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
   }
   function exportFriendProfile() {
     if (!friendModal) return;
-    var slug = (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(slug)) {
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) {
       toast('专属标识只能用英文、数字、短横线，且以英文或数字开头');
       return;
     }
@@ -4286,8 +4311,8 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
-    if (friendLink) friendLink.textContent = new URL('./?to=' + encodeURIComponent(slug), location.href).href;
-    toast('已导出 ' + slug + '.json，请放到 v2/friends/ 目录');
+    updateFriendLinkPreview();
+    toast('已导出 ' + slug + '.json，请先放到仓库让链接生效');
   }
   if (friendExportBtn) friendExportBtn.addEventListener('click', exportFriendProfile);
   if (friendCancelBtn) friendCancelBtn.addEventListener('click', closeFriendModal);
@@ -4296,15 +4321,58 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
   }
   if (friendCopyBtn) {
     friendCopyBtn.addEventListener('click', function () {
-      var link = friendLink ? friendLink.textContent : '';
-      if (!link || link === '—') { toast('请先点「导出朋友文件」'); return; }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(function () { toast('专属链接已复制'); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
-      } else {
-        toast('当前浏览器不支持自动复制，请长按链接手动复制');
-      }
+      var link = friendLinkUrl();
+      if (!link) { toast('专属标识只能用英文、数字、短横线，且以英文或数字开头'); return; }
+      copyLink(link, '专属链接已复制；请先上传导出的 .json 文件');
     });
   }
+  if (homeCopyBtn) homeCopyBtn.addEventListener('click', function () {
+    copyLink(homeLinkUrl(), '通用主页链接已复制');
+  });
+  function copyLink(link, okMessage) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { toast(okMessage); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
+    } else {
+      toast('当前浏览器不支持自动复制，请长按链接手动复制');
+    }
+  }
+  function writeNfcLink(url, btn) {
+    if (!url) { toast('请先填写有效的专属标识'); return; }
+    if (typeof window.NDEFReader === 'undefined' || !window.isSecureContext) {
+      toast('当前浏览器不支持网页写入 NFC：请用安卓 Chrome / Edge 打开，或复制链接后用手机 NFC 工具写入');
+      return;
+    }
+    var originalText = btn ? btn.textContent : '写入 NFC';
+    if (btn) { btn.disabled = true; btn.textContent = '请碰一碰…'; }
+    function restore() {
+      if (btn) { btn.disabled = false; btn.textContent = originalText || '写入 NFC'; }
+    }
+    function fail(e) {
+      var name = e && e.name ? e.name : '';
+      if (name === 'NotAllowedError') toast('未获得 NFC 权限，请允许后重试');
+      else if (name === 'NotSupportedError') toast('当前设备或浏览器不支持 NFC 写入');
+      else if (name === 'NetworkError' || name === 'NotFoundError') toast('未检测到 NFC 标签，请把标签靠近手机后再试');
+      else if (name === 'AbortError') toast('NFC 写入已取消');
+      else toast('写入 NFC 失败：' + (e && e.message ? e.message : '请重试'));
+      restore();
+    }
+    try {
+      var ndef = new window.NDEFReader();
+      Promise.resolve(ndef.write({ records: [{ recordType: 'url', data: url }] })).then(function () {
+        toast('已写入 NFC 标签，请用手机碰一碰测试');
+        restore();
+      }).catch(fail);
+    } catch (e) {
+      toast('当前环境无法写入 NFC：' + (e && e.message ? e.message : '请重试'));
+      restore();
+    }
+  }
+  if (friendNfcBtn) friendNfcBtn.addEventListener('click', function () {
+    writeNfcLink(friendLinkUrl(), friendNfcBtn);
+  });
+  if (homeNfcBtn) homeNfcBtn.addEventListener('click', function () {
+    writeNfcLink(homeLinkUrl(), homeNfcBtn);
+  });
 
   /* ---------- 6. 全屏 / 摄像头 / 隐藏界面 ---------- */
   function toggleFullscreen() {
