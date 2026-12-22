@@ -1262,9 +1262,11 @@ html.xmas-intro #webcam-wrapper { opacity: 0 !important; pointer-events: none !i
         let started = false;
         // 默认双曲循环：顺序播放，第一首播完自动接第二首，最后一首播完回到第一首。
         // 主线路是 GitHub Pages 本地资源，失败/超时会自动切换 jsDelivr 镜像。
+        // 固定到包含当前压缩音频的提交，避免 @main 的 jsDelivr 旧缓存回退到大文件；更换默认音乐时同步更新这个提交号。
+        const MUSIC_MIRROR_REVISION = '8f7e1a1163f61bd280468b3d73214ed879b90fcc';
         const MUSIC_MIRROR_PREFIXES = [
-            'https://gcore.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/assets/',
-            'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/assets/'
+            'https://gcore.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@' + MUSIC_MIRROR_REVISION + '/v2/assets/',
+            'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@' + MUSIC_MIRROR_REVISION + '/v2/assets/'
         ];
         const DEFAULT_MUSIC_PLAYLIST = [
             { title: 'Last Christmas', url: './assets/last-christmas.mp3', mirrors: [MUSIC_MIRROR_PREFIXES[0] + 'last-christmas.mp3', MUSIC_MIRROR_PREFIXES[1] + 'last-christmas.mp3'] },
