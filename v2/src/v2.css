@@ -110,8 +110,9 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-friend-link-row button {
   min-height: 36px; padding: 6px 14px; border-radius: 999px;
   border: 1px solid rgba(240, 194, 122, .3); background: rgba(240, 194, 122, .08); color: #ebd9bc;
-  font: inherit; font-size: 13px; cursor: pointer;
+  font: inherit; font-size: 13px; cursor: pointer; flex: 0 0 auto; white-space: nowrap;
 }
+.xmas-friend-link-row button:disabled { opacity: .55; cursor: wait; }
 /* 专属页固定内容：隐藏会改动内容或导出的入口 */
 html.xmas-fixed-profile [data-xmas-action="edit-letter"],
 html.xmas-fixed-profile [data-xmas-action="friend-export"],

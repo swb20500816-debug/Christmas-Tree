@@ -200,7 +200,30 @@
   var friendLink = document.getElementById('xmas-friend-link');
   var friendExportBtn = document.getElementById('xmas-friend-export');
   var friendCopyBtn = document.getElementById('xmas-friend-copy');
+  var friendNfcBtn = document.getElementById('xmas-friend-nfc');
   var friendCancelBtn = document.getElementById('xmas-friend-cancel');
+  var homeLink = document.getElementById('xmas-home-link');
+  var homeCopyBtn = document.getElementById('xmas-home-copy');
+  var homeNfcBtn = document.getElementById('xmas-home-nfc');
+  var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+  function friendSlugValue() {
+    return (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
+  }
+  function friendLinkUrl() {
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) return '';
+    return new URL('./?to=' + encodeURIComponent(slug), location.href).href;
+  }
+  function homeLinkUrl() {
+    return new URL('./', location.href).href;
+  }
+  function updateFriendLinkPreview() {
+    var url = friendLinkUrl();
+    if (friendLink) friendLink.textContent = url || '—';
+    if (homeLink) homeLink.textContent = homeLinkUrl();
+    return url;
+  }
+  if (friendSlug) friendSlug.addEventListener('input', updateFriendLinkPreview);
   function defaultFriendSlug() {
     var d = new Date();
     var mm = String(d.getMonth() + 1);
@@ -224,7 +247,7 @@
         ? '将使用当前树上的 ' + n + ' 张照片（已压缩到安全尺寸），朋友打开就能看到。'
         : '当前树上没有照片：可以只导出文字信件；想要带照片的专属页，请先关闭本窗，点底部「＋ 照片」挂好照片后再导出。';
     }
-    if (friendLink) friendLink.textContent = '—';
+    updateFriendLinkPreview();
     friendModal.hidden = false;
     setTimeout(function () { if (friendSlug) friendSlug.focus(); }, 60);
   }
@@ -233,8 +256,8 @@
   }
   function exportFriendProfile() {
     if (!friendModal) return;
-    var slug = (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
-    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/.test(slug)) {
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) {
       toast('专属标识只能用英文、数字、短横线，且以英文或数字开头');
       return;
     }
@@ -251,8 +274,8 @@
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
-    if (friendLink) friendLink.textContent = new URL('./?to=' + encodeURIComponent(slug), location.href).href;
-    toast('已导出 ' + slug + '.json，请放到 v2/friends/ 目录');
+    updateFriendLinkPreview();
+    toast('已导出 ' + slug + '.json，请先放到仓库让链接生效');
   }
   if (friendExportBtn) friendExportBtn.addEventListener('click', exportFriendProfile);
   if (friendCancelBtn) friendCancelBtn.addEventListener('click', closeFriendModal);
@@ -261,15 +284,58 @@
   }
   if (friendCopyBtn) {
     friendCopyBtn.addEventListener('click', function () {
-      var link = friendLink ? friendLink.textContent : '';
-      if (!link || link === '—') { toast('请先点「导出朋友文件」'); return; }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(link).then(function () { toast('专属链接已复制'); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
-      } else {
-        toast('当前浏览器不支持自动复制，请长按链接手动复制');
-      }
+      var link = friendLinkUrl();
+      if (!link) { toast('专属标识只能用英文、数字、短横线，且以英文或数字开头'); return; }
+      copyLink(link, '专属链接已复制；请先上传导出的 .json 文件');
     });
   }
+  if (homeCopyBtn) homeCopyBtn.addEventListener('click', function () {
+    copyLink(homeLinkUrl(), '通用主页链接已复制');
+  });
+  function copyLink(link, okMessage) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { toast(okMessage); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
+    } else {
+      toast('当前浏览器不支持自动复制，请长按链接手动复制');
+    }
+  }
+  function writeNfcLink(url, btn) {
+    if (!url) { toast('请先填写有效的专属标识'); return; }
+    if (typeof window.NDEFReader === 'undefined' || !window.isSecureContext) {
+      toast('当前浏览器不支持网页写入 NFC：请用安卓 Chrome / Edge 打开，或复制链接后用手机 NFC 工具写入');
+      return;
+    }
+    var originalText = btn ? btn.textContent : '写入 NFC';
+    if (btn) { btn.disabled = true; btn.textContent = '请碰一碰…'; }
+    function restore() {
+      if (btn) { btn.disabled = false; btn.textContent = originalText || '写入 NFC'; }
+    }
+    function fail(e) {
+      var name = e && e.name ? e.name : '';
+      if (name === 'NotAllowedError') toast('未获得 NFC 权限，请允许后重试');
+      else if (name === 'NotSupportedError') toast('当前设备或浏览器不支持 NFC 写入');
+      else if (name === 'NetworkError' || name === 'NotFoundError') toast('未检测到 NFC 标签，请把标签靠近手机后再试');
+      else if (name === 'AbortError') toast('NFC 写入已取消');
+      else toast('写入 NFC 失败：' + (e && e.message ? e.message : '请重试'));
+      restore();
+    }
+    try {
+      var ndef = new window.NDEFReader();
+      Promise.resolve(ndef.write({ records: [{ recordType: 'url', data: url }] })).then(function () {
+        toast('已写入 NFC 标签，请用手机碰一碰测试');
+        restore();
+      }).catch(fail);
+    } catch (e) {
+      toast('当前环境无法写入 NFC：' + (e && e.message ? e.message : '请重试'));
+      restore();
+    }
+  }
+  if (friendNfcBtn) friendNfcBtn.addEventListener('click', function () {
+    writeNfcLink(friendLinkUrl(), friendNfcBtn);
+  });
+  if (homeNfcBtn) homeNfcBtn.addEventListener('click', function () {
+    writeNfcLink(homeLinkUrl(), homeNfcBtn);
+  });
 
   /* ---------- 6. 全屏 / 摄像头 / 隐藏界面 ---------- */
   function toggleFullscreen() {
