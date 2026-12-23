@@ -39,12 +39,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   left: 50%;
   right: auto;
   bottom: calc(14px + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  transform: translate3d(calc(-50% + var(--u-dock-x, 0px)), var(--u-dock-y, 0px), 0);
   width: max-content;
   max-width: calc(100vw - 20px);
   gap: 6px;
   padding: 0;
   transition: opacity .35s ease;
+  will-change: transform;
 }
 #xmas-dock button { flex: none; white-space: nowrap; }
 #xmas-dock::before {
@@ -89,6 +90,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   background-position: center;
   background-size: contain;
   opacity: .92;
+  transition: transform .24s cubic-bezier(.2, .9, .25, 1.2), opacity .2s ease;
 }
 #xmas-toggle::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232a1708'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12l-8.1 2.4L12 22.5 9.6 14.4 1.5 12l8.1-2.4z'/%3E%3C/svg%3E");
@@ -101,6 +103,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .xmas-dock-btn:hover { color: var(--u-gold-100); background: rgba(240, 194, 122, .10); }
 .xmas-dock-btn:active { transform: scale(.95); background: rgba(240, 194, 122, .18); }
+.xmas-dock-btn:hover::before, .xmas-dock-btn:focus-visible::before { transform: translateY(-1px) scale(1.08); }
+.xmas-dock-btn:active::before, .xmas-dock-btn.is-touched::before { transform: scale(.84) rotate(-10deg); }
 .xmas-dock-primary {
   min-width: 0;
   padding: 10px 18px;
@@ -352,6 +356,7 @@ html.u-photo-busy #xmas-photo::before { animation: u-spin 1.1s linear infinite; 
   box-shadow: 0 -12px 24px rgba(8, 5, 3, .55);
 }
 .xmas-friend-help { font-size: 12.8px; line-height: 1.75; color: var(--u-text-body) !important; }
+.xmas-friend-nfc-hint { margin: 8px 0 0 !important; font-size: 11.5px !important; line-height: 1.6 !important; color: var(--u-text-muted) !important; }
 .xmas-friend-warn {
   position: relative;
   padding: 12px 14px 12px 16px;
@@ -859,10 +864,36 @@ html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !impo
   50% { opacity: 1; transform: scale(1.08); }
 }
 @keyframes u-spin { to { transform: rotate(360deg); } }
+@keyframes uDockGlow {
+  0%, 100% { box-shadow: 0 14px 36px rgba(0, 0, 0, .58), 0 0 34px rgba(240, 176, 90, .10), inset 0 1px 0 rgba(255, 240, 210, .14); }
+  45% { box-shadow: 0 16px 44px rgba(0, 0, 0, .55), 0 0 46px rgba(240, 176, 90, .32), inset 0 1px 0 rgba(255, 240, 210, .24); }
+}
+@keyframes uDockLift {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.05) translateY(-2px); }
+  100% { transform: scale(1); }
+}
+@keyframes uIconPop {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.32) rotate(18deg); }
+  70% { transform: scale(.92) rotate(-8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes uBadgePop {
+  0% { transform: scale(.6); }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+#xmas-dock.u-dock-bump::before { animation: uDockGlow .65s ease; }
+#xmas-dock.u-dock-bump .xmas-dock-primary { animation: uDockLift .55s cubic-bezier(.2, .9, .25, 1.25); }
+.xmas-dock-btn.u-icon-pop::before { animation: uIconPop .55s cubic-bezier(.2, .9, .25, 1.25); }
+#xmas-photo.u-badge-pop::after { animation: uBadgePop .4s cubic-bezier(.2, .9, .25, 1.4); }
 
 @media (prefers-reduced-motion: reduce) {
   #xmas-menu, .xmas-modal-card, .setup-container, .xmas-profile-error-card { animation: none !important; }
   .xmas-envelope__seal::after { animation: none !important; opacity: .35; }
   #system-loader .spinner::after { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; }
+  #xmas-dock { --u-dock-x: 0px !important; --u-dock-y: 0px !important; }
+  .xmas-dock-btn, .xmas-dock-btn::before, #xmas-dock::before { transition: none !important; animation: none !important; }
 }

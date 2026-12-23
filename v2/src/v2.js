@@ -262,7 +262,7 @@
     if (friendNote) {
       var n = window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0;
       friendNote.textContent = n
-        ? '将使用当前树上的 ' + n + ' 张照片（已压缩到安全尺寸），朋友打开就能看到。'
+      ? '将使用当前树上的 ' + n + ' 张照片（已自动压缩）。'
         : '当前树上没有照片：可以只导出文字信件；想要带照片的专属页，请先关闭本窗，点底部「＋ 照片」挂好照片后再导出。';
     }
     updateFriendLinkPreview();

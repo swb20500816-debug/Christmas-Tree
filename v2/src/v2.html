@@ -32,18 +32,18 @@
 <div id="xmas-friend-modal" hidden>
   <div class="xmas-modal-card xmas-friend-card" role="dialog" aria-modal="true" aria-labelledby="xmas-friend-title">
     <h2 id="xmas-friend-title">制作朋友专属页</h2>
-    <p class="xmas-friend-help">把信件和照片固定成给某位朋友的专属页：朋友打开链接只看到你准备的内容，不能改你的信件和照片。通用链接则相反，每个人在自己手机上打开都可以自己选照片、写祝福，内容只保存在各自本机。安卓 Chrome / Edge 上还可以点「写入 NFC」把链接直接写进 NFC 标签。</p>
-    <p class="xmas-friend-warn" role="note"><strong>先上传文件，专属页才会生效。</strong> 专属链接和 NFC 里只保存网址，不包含信件和照片；只复制链接或写卡就打开，会提示「专属信还没上线」。</p>
-    <label for="xmas-friend-slug">专属标识（英文/数字/短横线，用于链接和文件名）</label>
+    <p class="xmas-friend-help">固定信件和照片，朋友打开只能看不能改；通用主页则各自填写、只存本机。</p>
+    <p class="xmas-friend-warn" role="note"><strong>先上传导出的 JSON，专属链接和 NFC 才会生效</strong>（它们只保存网址）。</p>
+    <label for="xmas-friend-slug">专属标识（英文 / 数字 / 短横线）</label>
     <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
     <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
     <textarea id="xmas-friend-letter" class="xmas-letter-edit" rows="5" maxlength="800" placeholder="写下想对朋友说的话…"></textarea>
     <p class="xmas-friend-note" id="xmas-friend-photos-note"></p>
     <ol class="xmas-friend-steps">
-      <li>点「导出朋友文件」，下载 <code>标识.json</code>。</li>
-      <li>把文件发给我帮你放到仓库（或自行放到 <code>xmas-v2/friends/</code> 后重新构建部署）。<strong>没上传这一步，下面的专属链接和 NFC 打开会失败。</strong></li>
-      <li>等文件上线后，再点「写入 NFC」把链接写入标签（需安卓 Chrome / Edge 等支持 Web NFC 的浏览器），或复制链接发给朋友；打开即固定显示这份内容。</li>
+      <li>填好标识，点「导出朋友文件」下载 <code>标识.json</code>，发我上传（或放 <code>xmas-v2/friends/</code>）。</li>
+      <li>上线后，把下方专属链接写入 NFC 或发给朋友。</li>
     </ol>
+    <p class="xmas-friend-help xmas-friend-nfc-hint">「写入 NFC」需安卓 Chrome / Edge；其他手机复制链接后用 NFC 工具写入。</p>
     <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button><button type="button" id="xmas-friend-nfc">写入 NFC</button></p>
     <p class="xmas-friend-link-row"><span>通用主页链接（每个朋友各自填写，内容只存各自手机）：</span><code id="xmas-home-link">—</code><button type="button" id="xmas-home-copy">复制</button><button type="button" id="xmas-home-nfc">写入 NFC</button></p>
     <div class="xmas-modal-actions">

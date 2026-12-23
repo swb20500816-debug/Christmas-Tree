@@ -226,6 +226,7 @@
 
   /* ---------- 7. 照片数量角标 ---------- */
   var photoBtn = doc.getElementById('xmas-photo');
+  var lastPhotoCount = null;
   function syncPhotoBadge() {
     if (!photoBtn) return;
     var count = 0, known = false;
@@ -240,10 +241,104 @@
     if (known || !photoBtn.hasAttribute('data-photo-count')) {
       photoBtn.setAttribute('data-photo-count', String(count));
     }
+    if (known) {
+      if (lastPhotoCount !== null && count !== lastPhotoCount) {
+        bumpDock();
+        photoBtn.classList.remove('u-badge-pop');
+        void photoBtn.offsetWidth;
+        photoBtn.classList.add('u-badge-pop');
+        setTimeout(function () { photoBtn.classList.remove('u-badge-pop'); }, 460);
+      }
+      lastPhotoCount = count;
+    }
   }
   if (photoBtn) {
     syncPhotoBadge();
     setInterval(syncPhotoBadge, 1200);
     window.addEventListener('xmas:mode', syncPhotoBadge);
+  }
+
+  /* ---------- 8. 底部操作栏：跟随手指/指针 + 按压与状态动效 ---------- */
+  var dock = doc.getElementById('xmas-dock');
+  var dockX = 0, dockY = 0, dockTargetX = 0, dockTargetY = 0, dockRaf = 0, dockBumpTimer = 0;
+  var dockReduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  function applyDockOffset() {
+    if (!dock) return;
+    dock.style.setProperty('--u-dock-x', dockX.toFixed(2) + 'px');
+    dock.style.setProperty('--u-dock-y', dockY.toFixed(2) + 'px');
+  }
+  function stepDock() {
+    dockX += (dockTargetX - dockX) * 0.18;
+    dockY += (dockTargetY - dockY) * 0.18;
+    if (Math.abs(dockTargetX - dockX) < 0.04 && Math.abs(dockTargetY - dockY) < 0.04) {
+      dockX = dockTargetX;
+      dockY = dockTargetY;
+      applyDockOffset();
+      dockRaf = 0;
+      return;
+    }
+    applyDockOffset();
+    dockRaf = window.requestAnimationFrame(stepDock);
+  }
+  function kickDock() {
+    if (!dock || dockReduceMotion) return;
+    if (!dockRaf) dockRaf = window.requestAnimationFrame(stepDock);
+  }
+  function aimDock(e) {
+    if (!dock || dockReduceMotion || !e) return;
+    var w = window.innerWidth || 390, h = window.innerHeight || 844;
+    var nx = (e.clientX / w - 0.5) * 2, ny = (e.clientY / h - 0.5) * 2;
+    dockTargetX = Math.max(-8, Math.min(8, nx * 8));
+    dockTargetY = Math.max(-4.5, Math.min(4.5, ny * 4.5));
+    kickDock();
+  }
+  function releaseDock() {
+    if (!dock || dockReduceMotion) return;
+    dockTargetX = 0;
+    dockTargetY = 0;
+    kickDock();
+  }
+  function bumpDock() {
+    if (!dock) return;
+    dock.classList.remove('u-dock-bump');
+    void dock.offsetWidth;
+    dock.classList.add('u-dock-bump');
+    clearTimeout(dockBumpTimer);
+    dockBumpTimer = setTimeout(function () { dock.classList.remove('u-dock-bump'); }, 720);
+  }
+  if (dock) {
+    window.addEventListener('pointermove', aimDock, { passive: true });
+    window.addEventListener('pointerdown', aimDock, { passive: true });
+    window.addEventListener('pointerup', releaseDock, { passive: true });
+    window.addEventListener('pointercancel', releaseDock, { passive: true });
+    window.addEventListener('blur', releaseDock);
+    doc.addEventListener('pointerleave', releaseDock, { passive: true });
+    var dockBtns = dock.querySelectorAll('.xmas-dock-btn');
+    for (var di = 0; di < dockBtns.length; di++) {
+      (function (btn) {
+        btn.addEventListener('pointerdown', function () { btn.classList.add('is-touched'); });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (evt) {
+          btn.addEventListener(evt, function () { btn.classList.remove('is-touched'); });
+        });
+      })(dockBtns[di]);
+    }
+    var toggleBtn = doc.getElementById('xmas-toggle');
+    if (toggleBtn) {
+      var lastToggleText = (toggleBtn.textContent || '').trim();
+      var syncToggleMotion = function () {
+        var txt = (toggleBtn.textContent || '').replace(/^[\s✦]+/, '').trim();
+        if (!txt || txt === lastToggleText) return;
+        lastToggleText = txt;
+        dock.setAttribute('data-dock-mode', txt === '聚拢' ? 'scatter' : 'tree');
+        toggleBtn.classList.remove('u-icon-pop');
+        void toggleBtn.offsetWidth;
+        toggleBtn.classList.add('u-icon-pop');
+        bumpDock();
+        setTimeout(function () { toggleBtn.classList.remove('u-icon-pop'); }, 620);
+      };
+      if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(syncToggleMotion).observe(toggleBtn, { childList: true, characterData: true, subtree: true });
+      }
+    }
   }
 })();
