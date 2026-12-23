@@ -168,6 +168,7 @@ html.xmas-fixed-profile [data-xmas-action="edit-letter"],
 html.xmas-fixed-profile [data-xmas-action="friend-export"],
 html.xmas-fixed-profile [data-xmas-action="share-generic"],
 html.xmas-fixed-profile [data-xmas-action="clear-memory"] { display: none !important; }
+html.xmas-fixed-profile .u-menu-label--content { display: none !important; }
 .xmas-modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .xmas-modal-actions button {
   min-height: 42px; padding: 9px 18px; border-radius: 999px;

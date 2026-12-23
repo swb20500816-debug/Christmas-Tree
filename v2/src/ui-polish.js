@@ -280,8 +280,14 @@
     if (!dock || !dockIndicator || !btn) return;
     var dockRect = dock.getBoundingClientRect();
     var btnRect = btn.getBoundingClientRect();
+    if (btnRect.width <= 0 || dockRect.width <= 0) return;
     dockIndicator.style.width = btnRect.width + 'px';
     dockIndicator.style.transform = 'translateX(' + (btnRect.left - dockRect.left) + 'px)';
+  }
+  function refreshDockIndicator() {
+    if (!dock || !dockIndicator) return;
+    if (!dockActive || !dockActive.isConnected) dockActive = toggleBtn;
+    positionDockIndicator(dockActive);
   }
   function setDockActive(btn, instant) {
     if (!dock || !btn) return;
@@ -351,18 +357,27 @@
     window.addEventListener('focus', function () {
       if (dockActive === photoBtn) resetDockToToggle(600);
     });
-    window.addEventListener('resize', function () { positionDockIndicator(dockActive); });
-    window.addEventListener('xmas:mode', function () { positionDockIndicator(dockActive); });
-    window.addEventListener('xmas:shape', function () { positionDockIndicator(dockActive); });
+    window.addEventListener('resize', refreshDockIndicator);
+    window.addEventListener('xmas:mode', refreshDockIndicator);
+    window.addEventListener('xmas:shape', refreshDockIndicator);
+    window.addEventListener('orientationchange', function () {
+      refreshDockIndicator();
+      setTimeout(refreshDockIndicator, 180);
+      setTimeout(refreshDockIndicator, 480);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', refreshDockIndicator);
+      window.visualViewport.addEventListener('scroll', refreshDockIndicator);
+    }
     if (typeof ResizeObserver !== 'undefined') {
       try {
-        var dockRO = new ResizeObserver(function () { positionDockIndicator(dockActive); });
+        var dockRO = new ResizeObserver(function () { refreshDockIndicator(); });
         dockRO.observe(dock);
         for (var ri = 0; ri < dockBtns.length; ri++) dockRO.observe(dockBtns[ri]);
       } catch (e) {}
     }
     if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) {
-      doc.fonts.ready.then(function () { positionDockIndicator(dockActive); });
+      doc.fonts.ready.then(function () { refreshDockIndicator(); });
     }
     if (toggleBtn) {
       toggleBtn.addEventListener('click', function () {
@@ -386,6 +401,8 @@
       }
     }
     setDockActive(toggleBtn, true);
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { positionDockIndicator(dockActive); });
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { refreshDockIndicator(); });
+    setTimeout(refreshDockIndicator, 400);
+    setTimeout(refreshDockIndicator, 1600);
   }
 })();

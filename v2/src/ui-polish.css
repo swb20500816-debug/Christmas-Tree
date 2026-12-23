@@ -116,7 +116,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   box-shadow: 0 5px 18px rgba(240, 194, 122, .30), inset 0 1px 0 rgba(255, 255, 255, .55);
   pointer-events: none;
   z-index: 0;
-  transition: transform .42s cubic-bezier(.22, .9, .28, 1.12), width .42s cubic-bezier(.22, .9, .28, 1.12);
+  transition: transform .34s cubic-bezier(.22, .9, .28, 1), width .34s cubic-bezier(.22, .9, .28, 1);
   will-change: transform, width;
 }
 #xmas-dock .xmas-dock-btn {
@@ -891,7 +891,7 @@ html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !impo
 }
 @keyframes uDockLift {
   0% { transform: scale(1); }
-  40% { transform: scale(1.05) translateY(-2px); }
+  40% { transform: scale(1.03) translateY(-1px); }
   100% { transform: scale(1); }
 }
 @keyframes uIconPop {
@@ -953,8 +953,52 @@ html.xmas-intro #xmas-shapes, html.xmas-ui-hidden #xmas-shapes { opacity: 0 !imp
 #xmas-toast { bottom: calc(128px + env(safe-area-inset-bottom)); }
 @media (max-width: 380px) {
   #xmas-shapes { gap: 1px; padding: 3px; }
-  #xmas-shapes button { font-size: 11px; padding: 8px 8px; }
+#xmas-shapes button { font-size: 11px; padding: 8px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   #xmas-shapes, #xmas-shapes button { transition: none !important; }
+}
+
+/* ---------- 手机端底栏防重叠 + 去掉高成本实时模糊 ---------- */
+#xmas-dock .xmas-dock-btn { box-sizing: border-box; }
+@media (max-width: 640px) {
+  #xmas-dock {
+    gap: 5px;
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .xmas-dock-btn { gap: 5px; padding: 10px 12px; font-size: 13px; letter-spacing: .01em; }
+  #xmas-dock .xmas-dock-btn::before { width: 14px; height: 14px; }
+  .xmas-dock-primary { padding: 10px 14px; }
+  /* iPhone / Android 上，WebGL 画布上方的 backdrop-filter 每帧都会重新合成，换成不透明底色 */
+  #xmas-dock::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(180deg, rgba(30, 22, 13, .95), rgba(10, 7, 4, .97));
+  }
+  #xmas-shapes, #xmas-menu, #xmas-toast, #u-focus-hud, #xmas-modal, #xmas-friend-modal, #xmas-share-modal, #xmas-menu-scrim, #u-menu-scrim {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  #xmas-shapes { background: rgba(7, 20, 15, .94); }
+  #xmas-menu { background: #150f09; }
+  #u-focus-hud { background: rgba(15, 11, 7, .94); }
+  #xmas-toast { background: rgba(14, 10, 6, .96); }
+  #xmas-menu-scrim, #u-menu-scrim { background: rgba(0, 0, 0, .35); }
+}
+@media (max-width: 360px) {
+  #xmas-dock { gap: 3px; }
+  .xmas-dock-btn { padding: 10px 10px; font-size: 12.5px; }
+  .xmas-dock-primary { padding: 10px 12px; }
+}
+@media (max-width: 330px) {
+  #xmas-dock { gap: 2px; }
+  .xmas-dock-btn { padding: 10px 8px; font-size: 12px; gap: 4px; }
+  #xmas-dock .xmas-dock-btn::before { width: 13px; height: 13px; }
+  .xmas-dock-primary { padding: 10px 10px; }
+  #xmas-shapes { gap: 1px; padding: 3px; }
+  #xmas-shapes button { font-size: 10.5px; padding: 7px 6px; gap: 4px; }
+  #xmas-shapes button svg { width: 12px; height: 12px; }
 }
