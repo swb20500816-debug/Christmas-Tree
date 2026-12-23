@@ -86,10 +86,17 @@
     if (!action) return;
     action.textContent = docEl.classList.contains('xmas-cam-hidden') ? '显示摄像头预览' : '隐藏摄像头预览';
   }
+  function syncQualityMenuText() {
+    var action = menu && menu.querySelector('[data-xmas-action="quality"]');
+    if (!action) return;
+    var q = typeof window.XmasGetRenderQuality === 'function' ? window.XmasGetRenderQuality() : 'hd';
+    action.textContent = '画质：' + (q === 'smooth' ? '流畅' : '高清');
+  }
   function syncMenuTexts() {
     if (!menu) return;
     syncCameraPreviewText();
     syncMusicMenuText();
+    syncQualityMenuText();
     if (typeof syncCameraMenuItem === 'function') syncCameraMenuItem();
   }
   function setMenu(open) {
@@ -621,6 +628,16 @@
       }
       else if (action === 'camera') enableCameraFromMenu();
       else if (action === 'camera-preview') toggleCameraPreview();
+      else if (action === 'quality') {
+        if (typeof window.XmasGetRenderQuality === 'function' && typeof window.XmasSetRenderQuality === 'function') {
+          var nextQuality = window.XmasGetRenderQuality() === 'smooth' ? 'hd' : 'smooth';
+          var appliedQuality = window.XmasSetRenderQuality(nextQuality);
+          syncQualityMenuText();
+          toast(appliedQuality === 'smooth' ? '已切换为流畅画质（降低渲染分辨率）' : '已切换为高清画质');
+        } else {
+          toast('当前环境不支持切换画质');
+        }
+      }
       else if (action === 'fullscreen') toggleFullscreen();
       else if (action === 'hide') setUiHidden(true);
     });

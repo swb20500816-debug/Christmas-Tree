@@ -1284,19 +1284,29 @@ h1 { word-break: break-word; }
             (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
         );
 
-        // 渲染分辨率与手势检测节流：手机先降 DPR，遇到持续掉帧再逐级降分辨率；手势识别按实测耗时自适应间隔。
+        // 画质：默认高清，手机/电脑都按设备 DPR 渲染（最高 2x），不再把整块画布压到 1.25x 造成发糊；
+        // 如果设备吃力，可在「更多」里切换为流畅画质（手机 1.25x / 电脑 1.5x），或由持续掉帧自动降到 1.0x 兜底。
+        const RENDER_QUALITY_KEY = 'xmas-v2-render-quality';
+        let renderQuality = 'hd';
+        try { if (localStorage.getItem(RENDER_QUALITY_KEY) === 'smooth') renderQuality = 'smooth'; } catch (e) {}
+        // 渲染分辨率与手势检测节流：遇到持续掉帧再逐级降分辨率；手势识别按实测耗时自适应间隔。
         const PERF = {
-            pixelRatio: 1, maxPixelRatio: 1, minPixelRatio: 0.8, frameMs: 16.7, lastAdjustAt: 0, adjustments: 0,
+            pixelRatio: 1, maxPixelRatio: 1, minPixelRatio: 1, frameMs: 16.7, lastAdjustAt: 0, adjustments: 0,
             detectInterval: IS_MOBILE ? 72 : 45, lastDetectMs: 0, detectFrames: 0,
             previewDrawn: 0, previewSkipped: 0, _lastNow: 0, pauseUntil: 0
         };
         function renderMaxPr() {
-            return Math.max(0.75, Math.min(window.devicePixelRatio || 1, LOW_END ? 1.0 : (IS_MOBILE ? 1.25 : 2.0)));
+            const dpr = window.devicePixelRatio || 1;
+            const cap = renderQuality === 'smooth' ? (IS_MOBILE ? 1.25 : 1.5) : 2.0;
+            return Math.max(0.75, Math.min(dpr, cap));
+        }
+        function renderMinPr() {
+            return Math.min(renderMaxPr(), 1.0);
         }
         function applyPixelRatio(pr) {
             if (!renderer) return;
             const maxPr = renderMaxPr();
-            const minPr = Math.min(maxPr, IS_MOBILE ? 0.8 : 1.0);
+            const minPr = renderMinPr();
             pr = Math.max(minPr, Math.min(maxPr, pr));
             PERF.pixelRatio = pr; PERF.maxPixelRatio = maxPr; PERF.minPixelRatio = minPr;
             renderer.setPixelRatio(pr);
@@ -1307,8 +1317,20 @@ h1 { word-break: break-word; }
             }
             if (TREE_UNIFORMS && TREE_UNIFORMS.uPixelRatio) TREE_UNIFORMS.uPixelRatio.value = pr;
         }
+        window.XmasGetRenderQuality = function () { return renderQuality; };
+        window.XmasSetRenderQuality = function (q) {
+            q = q === 'smooth' ? 'smooth' : 'hd';
+            if (q === renderQuality) return renderQuality;
+            renderQuality = q;
+            try { localStorage.setItem(RENDER_QUALITY_KEY, q); } catch (e) {}
+            PERF.lastAdjustAt = performance.now();
+            applyPixelRatio(renderMaxPr());
+            try { window.dispatchEvent(new CustomEvent('xmas:quality', { detail: q })); } catch (e) {}
+            return renderQuality;
+        };
         window.__xmasPerf = function () {
             return {
+                quality: renderQuality,
                 pixelRatio: Math.round(PERF.pixelRatio * 100) / 100,
                 maxPixelRatio: Math.round(PERF.maxPixelRatio * 100) / 100,
                 minPixelRatio: Math.round(PERF.minPixelRatio * 100) / 100,
@@ -1580,7 +1602,7 @@ h1 { word-break: break-word; }
             uIntro: { value: 0 },
             uAlpha: { value: 1 },
             uSizeScale: { value: 1 },
-            uPixelRatio: { value: Math.min(window.devicePixelRatio, IS_MOBILE ? 1.6 : 2) }
+            uPixelRatio: { value: renderMaxPr() }
         };
 
         const TREE_VERT = `
@@ -2204,7 +2226,7 @@ h1 { word-break: break-word; }
             const dmat = new THREE.ShaderMaterial({
                 uniforms: {
                     uDraw: { value: 0 }, uFade: { value: 0 }, uTime: { value: 0 },
-                    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+                    uPixelRatio: { value: renderMaxPr() },
                     uColor: { value: new THREE.Color(0xfff0d2) }
                 },
                 vertexShader: `
@@ -2413,11 +2435,12 @@ h1 { word-break: break-word; }
                 catch (err) { rendererError = err; }
             }
             if (!renderer) throw rendererError || new Error('无法创建 WebGL 上下文');
+            const initPr = renderMaxPr();
             renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(renderMaxPr());
-            PERF.pixelRatio = renderMaxPr();
-            PERF.maxPixelRatio = renderMaxPr();
-            PERF.minPixelRatio = Math.min(PERF.maxPixelRatio, IS_MOBILE ? 0.8 : 1.0);
+            renderer.setPixelRatio(initPr);
+            PERF.pixelRatio = initPr;
+            PERF.maxPixelRatio = initPr;
+            PERF.minPixelRatio = renderMinPr();
             renderer.toneMapping = THREE.ACESFilmicToneMapping;
             renderer.toneMappingExposure = 1.06;
             container.appendChild(renderer.domElement);
