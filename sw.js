@@ -1,4 +1,4 @@
-const VERSION = "56b1375be0";
+const VERSION = "1bea50e774";
 const CACHE = 'xmas-v2-' + VERSION;
 const PRECACHE = ["./index.html","./app.2bd2f032a4.js","./vendor/fonts/cinzel.woff2"];
 self.addEventListener('install', (event) => {
