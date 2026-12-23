@@ -457,4 +457,16 @@
       if (window.__xmasFriendProfile) toast('已打开 ' + window.__xmasFriendProfile.slug + ' 的专属圣诞信');
     });
   }
+
+  // 复访/弱网体验：Service Worker 缓存静态资源（HTML network-first，/friends/ 与音频不拦截）。
+  try {
+    var swEnabled = 'serviceWorker' in navigator
+      && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      && !/[?&]sw=0(?:&|$)/.test(location.search);
+    if (swEnabled) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  } catch (e) {}
 })();

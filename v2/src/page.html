@@ -586,9 +586,8 @@ h1 { word-break: break-word; }
                 return;
             }
             window.startThreeEngine();
-            // 提前把第一首默认曲目放进一个可复用的 audio 元素：用户读信/选照片期间就开始加载，
-            // 点「开始」时直接复用播放，避免 iOS Safari 上现场下载 3MB 音频失败或干等。
-            try { preloadDefaultTrack(0); } catch (e) {}
+            // 默认曲目的预加载延后到 3D 首帧渲染完成之后（见 animate 末尾的 __xmasPreloadMusic），
+            // 避免 3MB 音频与首屏 three.js 脚本抢带宽；用户读信/选照片期间仍会提前加载。
 
             const status = document.getElementById('sys-status');
             const spinner = document.getElementById('sys-spinner');
@@ -619,6 +618,11 @@ h1 { word-break: break-word; }
             if (!setup) return;
             setup.style.display = 'flex';
             setup.style.opacity = '1';
+        };
+
+        // 由 3D 首帧调用：此时首屏脚本已下载/渲染完，再开始预加载第一首默认音乐。
+        window.__xmasPreloadMusic = function () {
+            try { preloadDefaultTrack(0); } catch (e) {}
         };
 
         window.__xmasStartWithoutSetup = async function () {
@@ -2876,6 +2880,10 @@ h1 { word-break: break-word; }
             photoGroups.forEach(g => g.lookAt(camera.position));
             if (bloomPass) bloomPass.enabled = STATE.mode !== 'FOCUS';
             composer.render();
+            if (!window.__xmasFirstFrameRendered) {
+                window.__xmasFirstFrameRendered = true;
+                if (window.__xmasPreloadMusic) { try { window.__xmasPreloadMusic(); } catch (e) {} }
+            }
         }
 
     </script>

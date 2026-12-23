@@ -42,35 +42,47 @@
 - 摄像头预览可单独隐藏（手势识别继续运行），避免拍照/截图时露出人脸；适合手机投屏或录屏。
 - iOS Safari 上保留 -webkit- 前缀回退（全屏退出、毛玻璃、信封 inset 定位等）；已删除旧浏览器的语法检测和自动跳转，不会再把用户跳去经典版。
 - 信封/设置/操作栏与 3D 画布分层；点击信封、菜单、按钮不会误触发树的散开。
- - 默认音乐为两首原曲录音：`assets/last-christmas.mp3`（Wham!《Last Christmas》，约 3.1 MB）与 `assets/all-i-want-for-christmas-is-you.mp3`（Mariah Carey《All I Want for Christmas Is You》，约 2.8 MB），由用户提供；已用 ffmpeg 压缩为 96kbps 立体声 MP3（时长不变，剥离内嵌歌词/封面），把原来约 20 MB 的首次下载降到约 6 MB，改善手机（尤其 iPhone Safari）的首次加载。页面加载后立即用一个可复用的 audio 元素预加载第一首，进入树时直接播放；第一首播放期间预加载第二首，第一首结束后自动接第二首，第二首结束后回到第一首。主线路是 GitHub Pages 本地 `assets/`，加载报错或 6.5 秒未就绪时自动切换 gcore.jsdelivr.net / cdn.jsdelivr.net 镜像并提示；全部失败会提示点屏幕重试或到「更多」恢复默认双曲循环。浏览器拦截自动播放时，首次点按/触摸会继续播放；之后可在「更多」里选择本地音频（自定义单曲循环），或点「恢复默认双曲循环」回到两首循环。
+ - 默认音乐为两首原曲录音：`assets/last-christmas.mp3`（Wham!《Last Christmas》，约 3.1 MB）与 `assets/all-i-want-for-christmas-is-you.mp3`（Mariah Carey《All I Want for Christmas Is You》，约 2.8 MB），由用户提供；已用 ffmpeg 压缩为 96kbps 立体声 MP3（时长不变，剥离内嵌歌词/封面），把原来约 20 MB 的首次下载降到约 6 MB，改善手机（尤其 iPhone Safari）的首次加载。页面首帧渲染完成后用一个可复用的 audio 元素预加载第一首（不再和 Three.js 争抢首屏带宽），进入树时直接播放；第一首播放期间预加载第二首，第一首结束后自动接第二首，第二首结束后回到第一首。主线路是 GitHub Pages 本地 `assets/`，加载报错或 6.5 秒未就绪时自动切换 gcore.jsdelivr.net / cdn.jsdelivr.net 镜像并提示；全部失败会提示点屏幕重试或到「更多」恢复默认双曲循环。浏览器拦截自动播放时，首次点按/触摸会继续播放；之后可在「更多」里选择本地音频（自定义单曲循环），或点「恢复默认双曲循环」回到两首循环。
 - 说明：两首默认曲目的版权归原权利人所有，当前文件来自用户本地提供；如公开或商业部署，请确认已获得相应使用授权，或改为上传自有/已授权音频。设置页不再选歌，可随时在「更多」里换成自己的音频。
 - WebGL 创建改为依次尝试三种参数（抗锯齿/高性能 → 无抗锯齿/默认 → 基础参数），兼容小米 Edge 等浏览器；三种都失败、模块脚本整体未加载/解析失败、或 20 秒仍未启动时，都会显示「三维引擎启动失败」可见提示和「重新加载」按钮（不会再黑屏或跳转经典版）；建议关闭省电/极简模式或换系统浏览器。
 - 摄像头手势库/模型加载失败时自动停止摄像头并回滚为未开启，菜单/设置页会显示失败原因；FOCUS 聚焦时再点「+ 照片」不会带相框飞入或破坏单张聚焦；双指触摸只算一次，避免两指把聚焦切回散开。
 
 ## 构建
 
-需要 Node.js（建议 20+）。在 `xmas-v2/` 目录执行：
+需要 Node.js（建议 20+）。首次构建先安装构建依赖 esbuild（仅开发依赖），再在 `xmas-v2/` 目录执行：
 
 ```powershell
+npm install
 node scripts/build.mjs
 ```
 
-构建脚本会把 `src/page.html`、`src/envelope.*`、`src/v2.*`、`friends/`（如果存在）和 `upstream/` 中的 Three.js、MediaPipe、字体复制到 `public/`，输出：
+构建脚本会把 `src/page.html`、`src/envelope.*`、`src/v2.*`、`friends/`（如果存在）和内联模块（Three.js + 场景，用 esbuild 打包为带 hash 的外部 ESM）合并，并复制 MediaPipe、字体、音频到 `public/`，输出：
 
 - `public/index.html`：当前主站（信封 + Starlit 主树 + 手机端操作栏）
-- `public/vendor/`、`public/licenses/` 等静态资源
- - `public/assets/last-christmas.mp3`、`public/assets/all-i-want-for-christmas-is-you.mp3`（源码在 `assets/`）
+- `public/app.<hash>.js`：打包压缩后的 Three.js + 场景脚本（原 `vendor/three` 已内联，不再单独发布）
+- `public/sw.js`：Service Worker（预缓存首屏 HTML/JS/字体；静态资源 cache-first、导航 network-first；不拦截 `friends/`、`assets/`、Range 请求）
+- `public/vendor/`（MediaPipe 手势资源，按需加载）、`public/licenses/`
+- `public/assets/last-christmas.mp3`、`public/assets/all-i-want-for-christmas-is-you.mp3`（源码在 `assets/`）
 - `public/friends/<slug>.json`（如果 `xmas-v2/friends/` 存在；朋友专属页数据）
 - `public/.nojekyll`
 
 `public/` 目录就是 GitHub Pages 的发布目录（`gh-pages` 分支根目录）。
+
+### 性能与体积
+
+- 首屏 HTML 从 226,199 字节降到约 101 KB（gzip 约 28 KB）；原 Three.js + addons 约 1.3 MB 外链脚本打包压缩为约 580 KB 的 `app.<hash>.js`（gzip 约 149 KB），并移除 `public/vendor/three` 约 1.4 MB。
+- 所有内联 CSS 与经典脚本做空白/语法压缩；模块脚本预加载（`modulepreload`）、Cinzel 字体预加载；首帧完成后再预加载背景音乐，避免 3 MB 音频与树脚本争带宽。
+- Service Worker 第二次打开可复用缓存的首屏 HTML/JS/字体，同时导航采用 network-first，部署新版本后优先拿到新 HTML 和新的 app hash；可以在链接后加 `?sw=0` 临时跳过注册/缓存，便于排查。
+- MediaPipe 手势资源（约 24 MB）只在用户开启摄像头手势时按需加载；两首 MP3 约 6 MB，在首帧后预加载。
+- 构建产物 `public/` 约 18 个文件、31.7 MB（主要体积是可选的手势模型/WASM 和两首音频；首访不开启手势、不计音频时首屏传输约 200 KB gzip）。
 
 ## 目录
 
 - `src/page.html`：Starlit `dream-gold` 场景（已修复照片/星星朝向和照片分布）
 - `src/envelope.html` / `envelope.css` / `envelope.js` / `letter.json`：信封与长信
 - `src/v2.html` / `v2.css` / `v2.js`：底部操作栏、更多菜单、编辑信件祝福语弹窗、制作朋友专属页弹窗、与信封/树的事件衔接
-- `scripts/build.mjs`：合并、注入、复制资源、生成 `public/`
+- `scripts/build.mjs`：合并、注入、打包压缩、复制资源、生成 `public/`
+- `package.json`：构建依赖（esbuild）
 - `assets/last-christmas.mp3`、`assets/all-i-want-for-christmas-is-you.mp3`：默认双曲循环背景音乐（用户提供的原曲录音，96kbps 立体声 MP3，约 3.1 MB / 2.8 MB；版权归原权利人所有；未压缩原曲备份在仓库外的 `.tmp/audio-originals/`）
 - `upstream/`：`wangxj26/starlit-christmas-tree` 原始文件（含 LICENSE、NOTICE、上游说明 `UPSTREAM-README.md`）
 - `friends/`：朋友专属页 JSON（按 `<slug>.json` 命名；可放多个；没有该目录时构建会跳过）
