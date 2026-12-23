@@ -2647,6 +2647,10 @@ h1 { word-break: break-word; }
                     setShape(STATE.focusReturnShape || 'tree');
                     return;
                 }
+                if (STATE.mode === 'TREE') {
+                    setShape('cloud');
+                    return;
+                }
                 const intersects = raycaster.intersectObjects(photoGroups, true);
                 if (intersects.length > 0) {
                     let obj = intersects[0].object;
@@ -2654,8 +2658,7 @@ h1 { word-break: break-word; }
                     const p = particleSystem.find(pt => pt.mesh === obj);
                     if (enterFocus(p)) return;
                 }
-                if (STATE.mode === 'TREE') setShape('cloud');
-                else if (STATE.mode === 'SCATTER') setShape('tree');
+                if (STATE.mode === 'SCATTER') setShape('tree');
             };
             let lastTouchAt = 0;
             window.addEventListener('mousedown', (event) => {
