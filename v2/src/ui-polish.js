@@ -353,6 +353,14 @@
     });
     window.addEventListener('resize', function () { positionDockIndicator(dockActive); });
     window.addEventListener('xmas:mode', function () { positionDockIndicator(dockActive); });
+    window.addEventListener('xmas:shape', function () { positionDockIndicator(dockActive); });
+    if (typeof ResizeObserver !== 'undefined') {
+      try {
+        var dockRO = new ResizeObserver(function () { positionDockIndicator(dockActive); });
+        dockRO.observe(dock);
+        for (var ri = 0; ri < dockBtns.length; ri++) dockRO.observe(dockBtns[ri]);
+      } catch (e) {}
+    }
     if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) {
       doc.fonts.ready.then(function () { positionDockIndicator(dockActive); });
     }
@@ -378,5 +386,6 @@
       }
     }
     setDockActive(toggleBtn, true);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { positionDockIndicator(dockActive); });
   }
 })();

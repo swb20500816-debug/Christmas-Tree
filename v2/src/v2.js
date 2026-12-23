@@ -217,6 +217,8 @@
   var friendNote = document.getElementById('xmas-friend-photos-note');
   var friendLink = document.getElementById('xmas-friend-link');
   var friendExportBtn = document.getElementById('xmas-friend-export');
+  var friendPublishBtn = document.getElementById('xmas-friend-publish');
+  var friendPublished = document.getElementById('xmas-friend-published');
   var friendCopyBtn = document.getElementById('xmas-friend-copy');
   var friendNfcBtn = document.getElementById('xmas-friend-nfc');
   var friendCancelBtn = document.getElementById('xmas-friend-cancel');
@@ -224,6 +226,13 @@
   var homeCopyBtn = document.getElementById('xmas-home-copy');
   var homeNfcBtn = document.getElementById('xmas-home-nfc');
   var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+  var publishedSlug = '';
+  function profileApiBase() {
+    var override = window.XMAS_PROFILE_API_OVERRIDE;
+    if (typeof override === 'string' && override) return override.replace(/\/+$/, '');
+    var meta = document.querySelector('meta[name="xmas-profile-api"]');
+    return meta ? String(meta.getAttribute('content') || '').replace(/\/+$/, '') : '';
+  }
   function friendSlugValue() {
     return (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
   }
@@ -239,6 +248,10 @@
     var url = friendLinkUrl();
     if (friendLink) friendLink.textContent = url || '—';
     if (homeLink) homeLink.textContent = homeLinkUrl();
+    if (publishedSlug && friendSlugValue() !== publishedSlug) {
+      publishedSlug = '';
+      if (friendPublished) friendPublished.hidden = true;
+    }
     return url;
   }
   if (friendSlug) friendSlug.addEventListener('input', updateFriendLinkPreview);
@@ -293,9 +306,66 @@
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
     updateFriendLinkPreview();
-    toast('已导出 ' + slug + '.json，请先放到仓库让链接生效');
+    toast('已导出 ' + slug + '.json 备份；发布专属页请点「发布并生成链接」');
   }
   if (friendExportBtn) friendExportBtn.addEventListener('click', exportFriendProfile);
+  function publishFriendProfile() {
+    if (!friendModal) return;
+    var apiBase = profileApiBase();
+    if (!apiBase) {
+      toast('发布服务还未配置，请先使用「导出 JSON 备份」');
+      return;
+    }
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) {
+      toast('专属标识只能用英文、数字、短横线，且以英文或数字开头');
+      return;
+    }
+    var letter = (friendLetter && friendLetter.value ? friendLetter.value : '').trim().slice(0, 800);
+    if (!letter) { toast('请先填写信纸正文'); return; }
+    var photos = (window.__xmasGetPhotos ? window.__xmasGetPhotos() : []).map(function (p) {
+      return { src: p.src, aspect: p.aspect };
+    });
+    var originalText = friendPublishBtn ? friendPublishBtn.textContent : '发布并生成链接';
+    if (friendPublishBtn) { friendPublishBtn.disabled = true; friendPublishBtn.textContent = '正在发布…'; }
+    function restore() {
+      if (friendPublishBtn) { friendPublishBtn.disabled = false; friendPublishBtn.textContent = originalText || '发布并生成链接'; }
+    }
+    fetch(apiBase + '/api/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: slug, letter: letter, photos: photos })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        return { res: res, data: data };
+      });
+    }).then(function (result) {
+      var res = result.res;
+      var data = result.data;
+      if (res.ok && data && data.ok) {
+        publishedSlug = slug;
+        if (friendPublished) {
+          friendPublished.textContent = '已发布「' + slug + '」，内容保留 365 天。现在可以复制专属链接或写入 NFC 发给朋友。';
+          friendPublished.hidden = false;
+        }
+        updateFriendLinkPreview();
+        toast('已发布！复制专属链接或写入 NFC 发给朋友');
+        restore();
+        return;
+      }
+      var msg = data && data.message ? data.message : '';
+      if (res.status === 409) toast(msg || '这个专属标识已经被使用，请换一个标识再发布');
+      else if (res.status === 413) toast(msg || '照片或内容过大，请减少照片数量或换小一点的图片');
+      else if (res.status === 400) toast(msg || '请检查专属标识和信件正文');
+      else if (res.status === 503) toast(msg || '发布空间已满，暂时无法发布新内容');
+      else toast(msg || ('发布失败（HTTP ' + res.status + '），请稍后重试或先导出 JSON 备份'));
+      restore();
+    }).catch(function () {
+      toast('发布失败，请检查网络后重试，或先导出 JSON 备份');
+      restore();
+    });
+  }
+  if (friendPublishBtn) friendPublishBtn.addEventListener('click', publishFriendProfile);
   if (friendCancelBtn) friendCancelBtn.addEventListener('click', closeFriendModal);
   if (friendModal) {
     friendModal.addEventListener('click', function (e) { if (e.target === friendModal) closeFriendModal(); });
@@ -304,7 +374,7 @@
     friendCopyBtn.addEventListener('click', function () {
       var link = friendLinkUrl();
       if (!link) { toast('专属标识只能用英文、数字、短横线，且以英文或数字开头'); return; }
-      copyLink(link, '专属链接已复制；请先上传导出的 .json 文件');
+      copyLink(link, '专属链接已复制；请先确认已点「发布并生成链接」');
     });
   }
   if (homeCopyBtn) homeCopyBtn.addEventListener('click', function () {

@@ -130,9 +130,15 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-share-card .xmas-modal-actions #xmas-share-wechat { order: -1; flex: 1 1 100%; }
 .xmas-share-card .xmas-modal-actions #xmas-share-save { flex: 1 1 auto; }
 .xmas-friend-card .xmas-modal-actions {
+  flex-wrap: wrap;
   position: sticky; bottom: -20px; margin: 14px -22px -20px; padding: 14px 22px 16px;
   background: linear-gradient(180deg, rgba(12, 9, 6, 0), #0c0906 32%);
 }
+.xmas-friend-card .xmas-modal-actions #xmas-friend-publish { order: -1; flex: 1 1 100%; }
+.xmas-friend-card .xmas-modal-actions #xmas-friend-cancel,
+.xmas-friend-card .xmas-modal-actions #xmas-friend-export { flex: 1 1 auto; }
+.xmas-friend-published { margin: 10px 0 0 !important; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(126, 224, 181, .35); background: rgba(126, 224, 181, .08); color: #bfecc9; font-size: 12.5px; line-height: 1.65; }
+.xmas-friend-published[hidden] { display: none !important; }
 .xmas-friend-help { margin-bottom: 10px !important; }
 .xmas-friend-note { margin: 10px 0 0 !important; color: #d9b981 !important; }
 .xmas-friend-steps { margin: 12px 0 10px; padding-left: 20px; font-size: 12.5px; line-height: 1.75; color: #b9a98f; }

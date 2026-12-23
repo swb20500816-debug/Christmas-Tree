@@ -9,6 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="xmas-profile-api" content="">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307140f'/%3E%3Cpath d='M16 4l3.2 7.6L27 12.6l-5.8 5.1 1.8 8.1L16 21.4l-6.9 4.4 1.8-8.1L4.9 12.6l7.8-1z' fill='%23ffe6a3'/%3E%3C/svg%3E">
     <title>Merry Christmas · 圣诞树</title>
     <style>
@@ -311,6 +312,13 @@ h1 { word-break: break-word; }
         // NFC 专属页：?to=<slug> 从 friends/<slug>.json 读取固定的信件正文与照片。
         const FRIEND_SLUG = (new URLSearchParams(location.search).get('to') || '').trim();
         const FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+        function profileApiBase() {
+            var override = window.XMAS_PROFILE_API_OVERRIDE;
+            if (typeof override === 'string' && override) return override.replace(/\/+$/, '');
+            var meta = document.querySelector('meta[name="xmas-profile-api"]');
+            return meta ? String(meta.getAttribute('content') || '').replace(/\/+$/, '') : '';
+        }
+        window.XmasProfileApiBase = profileApiBase;
         window.__xmasFriendProfile = null;
         window.__xmasFriendProfileError = '';
         window.__xmasFriendReady = Promise.resolve(null);
@@ -499,12 +507,17 @@ h1 { word-break: break-word; }
                 try {
                     if (!FRIEND_SLUG_RE.test(FRIEND_SLUG)) throw new Error('专属标识格式不正确');
                     const encoded = encodeURIComponent(FRIEND_SLUG);
-                    // 优先读本站 friends/；也兼容直接把 JSON 放到 main 分支 v2/friends/ 的情况（无需重新部署 gh-pages）。
-                    const sources = [
-                        { url: './friends/' + encoded + '.json?v=' + Date.now(), timeout: 15000 },
-                        { url: 'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/friends/' + encoded + '.json', timeout: 4500 },
-                        { url: 'https://raw.githubusercontent.com/swb20500816-debug/Christmas-Tree/main/v2/friends/' + encoded + '.json', timeout: 4500 }
-                    ];
+                    // 发布服务（Netlify）优先；同时保留本站 friends/ 与 main 分支 v2/friends/ 兼容旧链接。
+                    const sources = [];
+                    const apiBase = typeof profileApiBase === 'function' ? profileApiBase() : '';
+                    if (apiBase) {
+                        sources.push({ url: apiBase + '/api/profile?slug=' + encoded, timeout: 9000 });
+                    }
+                    sources.push(
+                        { url: './friends/' + encoded + '.json?v=' + Date.now(), timeout: 12000 },
+                        { url: 'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/friends/' + encoded + '.json', timeout: 4000 },
+                        { url: 'https://raw.githubusercontent.com/swb20500816-debug/Christmas-Tree/main/v2/friends/' + encoded + '.json', timeout: 4000 }
+                    );
                     let lastErr = null;
                     for (const source of sources) {
                         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;

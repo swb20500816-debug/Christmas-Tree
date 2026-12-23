@@ -255,6 +255,8 @@ for (const [label, needle] of [
   ['直接分享弹窗', 'id="xmas-share-modal"'],
   ['通用页分享入口', '圣诞树.html'],
   ['朋友专属链接', 'id="xmas-friend-link"'],
+  ['朋友专属发布按钮', 'id="xmas-friend-publish"'],
+  ['发布服务配置位', '<meta name="xmas-profile-api"'],
   ['固定标题', 'id="main-title"'],
   ['外部模块脚本', `src="./${appFile}"`],
   ['Service Worker 注册', 'serviceWorker'],
