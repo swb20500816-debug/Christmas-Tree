@@ -23,6 +23,34 @@
     return node;
   }
 
+  /* ---------- 0. 底部操作栏：去掉原文字里的装饰字符，统一由 CSS 图标呈现 ---------- */
+  function cleanDockGlyph(btn, re) {
+    if (!btn) return;
+    function fix() {
+      var first = btn.firstChild;
+      if (first && first.nodeType === 3) {
+        var next = first.nodeValue.replace(re, '');
+        if (next !== first.nodeValue) first.nodeValue = next;
+      } else if (btn.textContent) {
+        btn.textContent = btn.textContent.replace(re, '');
+      }
+    }
+    fix();
+    // v2.js 切换「散开/聚拢」时会重写 textContent，这里持续去掉前导 ✦，避免与 CSS 图标重复
+    if (btn.id === 'xmas-toggle' && typeof MutationObserver !== 'undefined') {
+      var busy = false;
+      new MutationObserver(function () {
+        if (busy) return;
+        busy = true;
+        fix();
+        busy = false;
+      }).observe(btn, { childList: true, characterData: true, subtree: true });
+    }
+  }
+  cleanDockGlyph(doc.getElementById('xmas-toggle'), /^[\s✦]+/);
+  cleanDockGlyph(doc.getElementById('xmas-photo'), /^[\s＋+]+/);
+  cleanDockGlyph(doc.getElementById('xmas-more'), /^[\s⋯…]+/);
+
   /* ---------- 1. 更多菜单：标题栏 / 分组 / 关闭 / 遮罩 ---------- */
   var moreBtn = doc.getElementById('xmas-more');
   var menu = doc.getElementById('xmas-menu');
@@ -55,6 +83,14 @@
       insertBeforeAction('music', el('div', 'u-menu-label', '背景音乐'));
       insertBeforeAction('camera', el('div', 'u-menu-sep'));
       insertBeforeAction('camera', el('div', 'u-menu-label', '手势与显示'));
+      // 清除本机记录属于破坏性操作，单独沉底并加分隔线
+      var clearBtn = menu.querySelector('[data-xmas-action="clear-memory"]');
+      if (clearBtn) {
+        var sep = el('div', 'u-menu-sep');
+        menu.appendChild(clearBtn);
+        menu.insertBefore(sep, clearBtn);
+        created.push(sep);
+      }
       if (root.classList.contains('xmas-fixed-profile')) {
         var cl = menu.querySelector('.u-menu-label--content');
         if (cl) cl.remove();
@@ -104,6 +140,15 @@
     }
     letterInput.addEventListener('input', syncLetterCount);
     syncLetterCount();
+  }
+  var startBtn = doc.getElementById('start-btn');
+  var setupOptional = doc.querySelector('#setup-screen .setup-optional');
+  if (startBtn && setupOptional && !doc.querySelector('.u-setup-footer')) {
+    var footer = el('div', 'u-setup-footer');
+    startBtn.parentNode.insertBefore(footer, startBtn);
+    footer.appendChild(startBtn);
+    footer.appendChild(setupOptional);
+    created.push(footer);
   }
   var musicNote = doc.querySelector('#setup-screen .setup-music-note');
   if (musicNote && !musicNote.querySelector('.u-track')) {
@@ -183,14 +228,18 @@
   var photoBtn = doc.getElementById('xmas-photo');
   function syncPhotoBadge() {
     if (!photoBtn) return;
-    var count = 0;
-    try { if (window.__xmasPhotoCount) count = window.__xmasPhotoCount(); } catch (e) {}
-    if (!count) {
+    var count = 0, known = false;
+    try {
+      if (window.__xmasPhotoCount) { count = window.__xmasPhotoCount(); known = true; }
+    } catch (e) {}
+    if (!known) {
       var setupBtn = doc.getElementById('photo-btn');
       var m = setupBtn && /已选\s*(\d+)/.exec(setupBtn.textContent || '');
-      if (m) count = parseInt(m[1], 10) || 0;
+      if (m) { count = parseInt(m[1], 10) || 0; known = true; }
     }
-    photoBtn.setAttribute('data-photo-count', String(count));
+    if (known || !photoBtn.hasAttribute('data-photo-count')) {
+      photoBtn.setAttribute('data-photo-count', String(count));
+    }
   }
   if (photoBtn) {
     syncPhotoBadge();

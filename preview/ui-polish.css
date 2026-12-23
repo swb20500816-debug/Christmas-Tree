@@ -40,12 +40,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   right: auto;
   bottom: calc(14px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  width: auto;
+  width: max-content;
   max-width: calc(100vw - 20px);
   gap: 6px;
   padding: 0;
   transition: opacity .35s ease;
 }
+#xmas-dock button { flex: none; white-space: nowrap; }
 #xmas-dock::before {
   content: '';
   position: absolute;
@@ -65,6 +66,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .xmas-dock-btn {
   position: relative;
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -584,10 +586,21 @@ textarea.setup-letter { min-height: 146px; padding: 12px; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e7bd78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V6l11-2v12'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='17' cy='16' r='3'/%3E%3C/svg%3E") center/contain no-repeat;
 }
 .u-music-hint { margin-top: 7px !important; padding-top: 7px; border-top: 1px dashed var(--u-line); color: var(--u-text-muted) !important; }
+/* 主按钮与可选入口固定可见：设置项较长时无需滚到底才知道怎么开始 */
+.u-setup-footer {
+  position: sticky;
+  bottom: -22px;
+  z-index: 4;
+  margin: 10px -24px -22px;
+  padding: 12px 24px calc(14px + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(20, 14, 8, .96), #140e08 36%);
+  border-top: 1px solid var(--u-line);
+  border-radius: 0 0 24px 24px;
+}
 .action-btn {
   width: 100%;
   min-height: 50px;
-  margin-top: 6px;
+  margin-top: 0;
   padding: 13px 24px;
   border-radius: 14px;
   font-size: 15px;
@@ -595,7 +608,7 @@ textarea.setup-letter { min-height: 146px; padding: 12px; }
   box-shadow: 0 10px 32px rgba(240, 194, 122, .30), inset 0 1px 0 rgba(255, 255, 255, .55);
 }
 .action-btn:active { transform: scale(.98); }
-.setup-optional { margin-top: 10px; }
+.setup-optional { margin-top: 6px; }
 .setup-link {
   min-height: 44px;
   padding: 10px 18px;
@@ -647,7 +660,7 @@ textarea.setup-letter { min-height: 146px; padding: 12px; }
 }
 .xmas-envelope__enter:hover { transform: translateY(-2px); box-shadow: 0 14px 34px rgba(114, 37, 48, .55); }
 .xmas-envelope__enter:active { transform: scale(.97); }
-.xmas-envelope__enter::after { content: ' →'; opacity: .85; }
+.xmas-envelope__enter::after { content: '→'; margin-left: 6px; opacity: .85; }
 
 /* ---------- 6. 加载页：星轨加载器 + 阶段提示 ---------- */
 #system-loader {
@@ -774,6 +787,8 @@ textarea.setup-letter { min-height: 146px; padding: 12px; }
   transition: opacity .28s ease, transform .28s var(--u-ease);
 }
 #u-focus-hud.show { opacity: 1; transform: translate(-50%, 0); }
+html.xmas-ui-hidden #u-focus-hud,
+html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !important; }
 #u-focus-hud .u-focus-index {
   color: var(--u-gold-200);
   font-weight: 600;
@@ -814,6 +829,7 @@ textarea.setup-letter { min-height: 146px; padding: 12px; }
   #xmas-toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   #u-focus-hud { bottom: calc(132px + env(safe-area-inset-bottom)); }
   .setup-container { padding: 22px 18px 20px; }
+  .u-setup-footer { margin: 10px -18px -20px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
   .xmas-modal-card { padding: 24px 18px 18px; }
   .xmas-friend-card .xmas-modal-actions { margin: 16px -18px -18px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
 }
