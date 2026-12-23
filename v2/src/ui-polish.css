@@ -39,13 +39,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   left: 50%;
   right: auto;
   bottom: calc(14px + env(safe-area-inset-bottom));
-  transform: translate3d(calc(-50% + var(--u-dock-x, 0px)), var(--u-dock-y, 0px), 0);
+  transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 20px);
   gap: 6px;
   padding: 0;
   transition: opacity .35s ease;
-  will-change: transform;
 }
 #xmas-dock button { flex: none; white-space: nowrap; }
 #xmas-dock::before {
@@ -93,7 +92,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   transition: transform .24s cubic-bezier(.2, .9, .25, 1.2), opacity .2s ease;
 }
 #xmas-toggle::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%232a1708'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12l-8.1 2.4L12 22.5 9.6 14.4 1.5 12l8.1-2.4z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f0c27a'%3E%3Cpath d='M12 1.5 14.4 9.6 22.5 12l-8.1 2.4L12 22.5 9.6 14.4 1.5 12l8.1-2.4z'/%3E%3C/svg%3E");
 }
 #xmas-photo::before {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0c27a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Ccircle cx='8.5' cy='9.5' r='1.6'/%3E%3Cpath d='m4 17 5-4.5 3.5 3 3-2.5 4.5 4'/%3E%3C/svg%3E");
@@ -105,17 +104,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .xmas-dock-btn:active { transform: scale(.95); background: rgba(240, 194, 122, .18); }
 .xmas-dock-btn:hover::before, .xmas-dock-btn:focus-visible::before { transform: translateY(-1px) scale(1.08); }
 .xmas-dock-btn:active::before, .xmas-dock-btn.is-touched::before { transform: scale(.84) rotate(-10deg); }
-.xmas-dock-primary {
-  min-width: 0;
-  padding: 10px 18px;
+/* 单个黄色选中胶囊：用 JS 在三个按钮之间滑动 */
+.u-dock-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  border-radius: 999px;
   background: linear-gradient(135deg, #fae0b0 0%, #f0c27a 55%, #e0a85c 100%);
-  color: #2a1708;
-  font-weight: 700;
   box-shadow: 0 5px 18px rgba(240, 194, 122, .30), inset 0 1px 0 rgba(255, 255, 255, .55);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform .42s cubic-bezier(.22, .9, .28, 1.12), width .42s cubic-bezier(.22, .9, .28, 1.12);
+  will-change: transform, width;
 }
-.xmas-dock-primary::before { filter: none; }
-.xmas-dock-primary:hover { color: #2a1708; background: linear-gradient(135deg, #ffebc4, #f4cc88 55%, #e6b269); }
-.xmas-dock-primary:active { background: linear-gradient(135deg, #f4d49c, #e7b66e); }
+#xmas-dock .xmas-dock-btn {
+  z-index: 1;
+  background: transparent;
+  color: var(--u-text-body);
+}
+#xmas-dock .xmas-dock-btn:hover:not(.is-dock-active) { color: var(--u-gold-100); background: rgba(240, 194, 122, .10); }
+#xmas-dock .xmas-dock-btn.is-dock-active,
+#xmas-dock .xmas-dock-btn.is-dock-active:hover {
+  color: #2a1708;
+  background: transparent;
+  font-weight: 700;
+}
+#xmas-dock .xmas-dock-btn.is-dock-active::before { filter: brightness(0) saturate(100%); opacity: .82; }
+#xmas-dock .xmas-dock-btn.is-dock-active:active { background: transparent; }
+.xmas-dock-primary { min-width: 0; padding: 10px 18px; font-weight: 700; }
 /* 照片数量角标（由 ui-polish.js 从按钮文字解析设置） */
 #xmas-photo[data-photo-count]:not([data-photo-count="0"])::after {
   content: attr(data-photo-count);
@@ -885,7 +903,7 @@ html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !impo
   100% { transform: scale(1); }
 }
 #xmas-dock.u-dock-bump::before { animation: uDockGlow .65s ease; }
-#xmas-dock.u-dock-bump .xmas-dock-primary { animation: uDockLift .55s cubic-bezier(.2, .9, .25, 1.25); }
+#xmas-dock.u-dock-bump .xmas-dock-btn.is-dock-active { animation: uDockLift .55s cubic-bezier(.2, .9, .25, 1.25); }
 .xmas-dock-btn.u-icon-pop::before { animation: uIconPop .55s cubic-bezier(.2, .9, .25, 1.25); }
 #xmas-photo.u-badge-pop::after { animation: uBadgePop .4s cubic-bezier(.2, .9, .25, 1.4); }
 
@@ -894,6 +912,6 @@ html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !impo
   .xmas-envelope__seal::after { animation: none !important; opacity: .35; }
   #system-loader .spinner::after { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; }
-  #xmas-dock { --u-dock-x: 0px !important; --u-dock-y: 0px !important; }
+  .u-dock-indicator { transition: none !important; }
   .xmas-dock-btn, .xmas-dock-btn::before, #xmas-dock::before { transition: none !important; animation: none !important; }
 }

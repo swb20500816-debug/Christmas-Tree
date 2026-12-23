@@ -53,6 +53,7 @@
 
   /* ---------- 1. 更多菜单：标题栏 / 分组 / 关闭 / 遮罩 ---------- */
   var moreBtn = doc.getElementById('xmas-more');
+  var toggleBtn = doc.getElementById('xmas-toggle');
   var menu = doc.getElementById('xmas-menu');
   if (menu) {
     var firstBtn = menu.querySelector('button, a');
@@ -104,7 +105,11 @@
       if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
     });
     function syncMenuScrim() {
-      scrim.classList.toggle('show', !menu.hidden && root.classList.contains('xmas-started'));
+      var show = !menu.hidden && root.classList.contains('xmas-started');
+      scrim.classList.toggle('show', show);
+      if (!dock) return;
+      if (show) setDockActive(moreBtn);
+      else if (dockActive === moreBtn) setDockActive(toggleBtn);
     }
     if (typeof MutationObserver !== 'undefined') {
       new MutationObserver(syncMenuScrim).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
@@ -258,45 +263,52 @@
     window.addEventListener('xmas:mode', syncPhotoBadge);
   }
 
-  /* ---------- 8. 底部操作栏：跟随手指/指针 + 按压与状态动效 ---------- */
+  /* ---------- 8. 底部操作栏：黄色选中胶囊滑动跟随 + 按压与状态动效 ---------- */
   var dock = doc.getElementById('xmas-dock');
-  var dockX = 0, dockY = 0, dockTargetX = 0, dockTargetY = 0, dockRaf = 0, dockBumpTimer = 0;
+  var dockIndicator = null;
+  var dockActive = null;
+  var dockPhotoResetTimer = 0;
+  var dockBumpTimer = 0;
   var dockReduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  function applyDockOffset() {
-    if (!dock) return;
-    dock.style.setProperty('--u-dock-x', dockX.toFixed(2) + 'px');
-    dock.style.setProperty('--u-dock-y', dockY.toFixed(2) + 'px');
+  function ensureDockIndicator() {
+    if (!dock || dockIndicator) return;
+    dockIndicator = el('span', 'u-dock-indicator');
+    dockIndicator.setAttribute('aria-hidden', 'true');
+    dock.insertBefore(dockIndicator, dock.firstChild);
   }
-  function stepDock() {
-    dockX += (dockTargetX - dockX) * 0.18;
-    dockY += (dockTargetY - dockY) * 0.18;
-    if (Math.abs(dockTargetX - dockX) < 0.04 && Math.abs(dockTargetY - dockY) < 0.04) {
-      dockX = dockTargetX;
-      dockY = dockTargetY;
-      applyDockOffset();
-      dockRaf = 0;
-      return;
+  function positionDockIndicator(btn) {
+    if (!dock || !dockIndicator || !btn) return;
+    var dockRect = dock.getBoundingClientRect();
+    var btnRect = btn.getBoundingClientRect();
+    dockIndicator.style.width = btnRect.width + 'px';
+    dockIndicator.style.transform = 'translateX(' + (btnRect.left - dockRect.left) + 'px)';
+  }
+  function setDockActive(btn, instant) {
+    if (!dock || !btn) return;
+    dockActive = btn;
+    var btns = dock.querySelectorAll('.xmas-dock-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var on = btns[i] === btn;
+      btns[i].classList.toggle('is-dock-active', on);
+      if (on) btns[i].setAttribute('aria-current', 'true');
+      else btns[i].removeAttribute('aria-current');
     }
-    applyDockOffset();
-    dockRaf = window.requestAnimationFrame(stepDock);
+    ensureDockIndicator();
+    if (instant && dockIndicator) {
+      var prev = dockIndicator.style.transition;
+      dockIndicator.style.transition = 'none';
+      positionDockIndicator(btn);
+      void dockIndicator.offsetWidth;
+      dockIndicator.style.transition = prev;
+    } else {
+      positionDockIndicator(btn);
+    }
   }
-  function kickDock() {
-    if (!dock || dockReduceMotion) return;
-    if (!dockRaf) dockRaf = window.requestAnimationFrame(stepDock);
-  }
-  function aimDock(e) {
-    if (!dock || dockReduceMotion || !e) return;
-    var w = window.innerWidth || 390, h = window.innerHeight || 844;
-    var nx = (e.clientX / w - 0.5) * 2, ny = (e.clientY / h - 0.5) * 2;
-    dockTargetX = Math.max(-8, Math.min(8, nx * 8));
-    dockTargetY = Math.max(-4.5, Math.min(4.5, ny * 4.5));
-    kickDock();
-  }
-  function releaseDock() {
-    if (!dock || dockReduceMotion) return;
-    dockTargetX = 0;
-    dockTargetY = 0;
-    kickDock();
+  function resetDockToToggle(delay) {
+    clearTimeout(dockPhotoResetTimer);
+    dockPhotoResetTimer = setTimeout(function () {
+      if (dockActive === photoBtn && !(menu && !menu.hidden)) setDockActive(toggleBtn);
+    }, delay);
   }
   function bumpDock() {
     if (!dock) return;
@@ -307,23 +319,48 @@
     dockBumpTimer = setTimeout(function () { dock.classList.remove('u-dock-bump'); }, 720);
   }
   if (dock) {
-    window.addEventListener('pointermove', aimDock, { passive: true });
-    window.addEventListener('pointerdown', aimDock, { passive: true });
-    window.addEventListener('pointerup', releaseDock, { passive: true });
-    window.addEventListener('pointercancel', releaseDock, { passive: true });
-    window.addEventListener('blur', releaseDock);
-    doc.addEventListener('pointerleave', releaseDock, { passive: true });
+    ensureDockIndicator();
     var dockBtns = dock.querySelectorAll('.xmas-dock-btn');
     for (var di = 0; di < dockBtns.length; di++) {
       (function (btn) {
-        btn.addEventListener('pointerdown', function () { btn.classList.add('is-touched'); });
+        btn.addEventListener('pointerdown', function () {
+          btn.classList.add('is-touched');
+          clearTimeout(dockPhotoResetTimer);
+          setDockActive(btn);
+        });
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (evt) {
           btn.addEventListener(evt, function () { btn.classList.remove('is-touched'); });
         });
       })(dockBtns[di]);
     }
-    var toggleBtn = doc.getElementById('xmas-toggle');
+    if (photoBtn) {
+      photoBtn.addEventListener('click', function () {
+        setDockActive(photoBtn);
+        clearTimeout(dockPhotoResetTimer);
+        dockPhotoResetTimer = setTimeout(function () {
+          if (dockActive === photoBtn && !(menu && !menu.hidden)) setDockActive(toggleBtn);
+        }, 1600);
+      });
+    }
+    var livePhotoInput = doc.getElementById('live-photo-input');
+    if (livePhotoInput) {
+      livePhotoInput.addEventListener('change', function () {
+        if (dockActive === photoBtn) resetDockToToggle(650);
+      });
+    }
+    window.addEventListener('focus', function () {
+      if (dockActive === photoBtn) resetDockToToggle(600);
+    });
+    window.addEventListener('resize', function () { positionDockIndicator(dockActive); });
+    window.addEventListener('xmas:mode', function () { positionDockIndicator(dockActive); });
+    if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) {
+      doc.fonts.ready.then(function () { positionDockIndicator(dockActive); });
+    }
     if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        clearTimeout(dockPhotoResetTimer);
+        setDockActive(toggleBtn);
+      });
       var lastToggleText = (toggleBtn.textContent || '').trim();
       var syncToggleMotion = function () {
         var txt = (toggleBtn.textContent || '').replace(/^[\s✦]+/, '').trim();
@@ -340,5 +377,6 @@
         new MutationObserver(syncToggleMotion).observe(toggleBtn, { childList: true, characterData: true, subtree: true });
       }
     }
+    setDockActive(toggleBtn, true);
   }
 })();
