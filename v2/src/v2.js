@@ -66,7 +66,7 @@
   function syncMode(mode) {
     if (!toggleBtn) return;
     var m = mode || (window.__xmasGetMode ? window.__xmasGetMode() : 'TREE');
-    toggleBtn.textContent = m === 'TREE' ? '✦ 散开' : '✦ 聚拢';
+    toggleBtn.textContent = m === 'TREE' ? '散开' : '聚拢';
     toggleBtn.setAttribute('aria-label', m === 'TREE' ? '让圣诞树散开' : '让星光聚成圣诞树');
   }
   if (toggleBtn) {
