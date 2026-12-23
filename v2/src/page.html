@@ -1234,7 +1234,14 @@ h1 { word-break: break-word; }
             if (nowMs - fwLastTriggeredAt < 2800) return false;
             fwLastTriggeredAt = nowMs;
             clearFireworkTimers();
-            const launch = function (delay, fn) { fwTimers.push(setTimeout(fn, delay)); };
+            const launch = function (delay, fn) {
+                const id = setTimeout(function () {
+                    const idx = fwTimers.indexOf(id);
+                    if (idx >= 0) fwTimers.splice(idx, 1);
+                    fn();
+                }, delay);
+                fwTimers.push(id);
+            };
             const cx = fwWidth / 2; const targetBaseY = fwHeight * 0.22; const spreadW = fwWidth * 0.62;
             const startX = cx - spreadW / 2; const stepX = spreadW / 4;
             for (let i = 0; i < 5; i++) {
