@@ -393,6 +393,8 @@
         toggleBtn.classList.remove('u-icon-pop');
         void toggleBtn.offsetWidth;
         toggleBtn.classList.add('u-icon-pop');
+        refreshDockIndicator();
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(refreshDockIndicator);
         bumpDock();
         setTimeout(function () { toggleBtn.classList.remove('u-icon-pop'); }, 620);
       };
