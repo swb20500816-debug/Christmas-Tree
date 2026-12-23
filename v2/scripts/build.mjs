@@ -141,14 +141,16 @@ let page = read(here('page.html'));
 page = replaceOnce(page, /\{\{default_letter\}\}/, () => escapeHtml(defaultLetterText()), '默认信件正文占位符');
 const envCss = await minifyCss(read(here('envelope.css')), 'envelope.css');
 const v2Css = await minifyCss(read(here('v2.css')), 'v2.css');
+const polishCss = await minifyCss(read(here('ui-polish.css')), 'ui-polish.css');
 const envJs = await minifyClassic(read(here('envelope.js')), 'envelope.js');
 const v2Js = await minifyClassic(read(here('v2.js')), 'v2.js');
+const polishJs = await minifyClassic(read(here('ui-polish.js')), 'ui-polish.js');
 const envMarkup = renderEnvelope();
 
-page = replaceOnce(page, /<\/head>/i, () => `<style id="xmas-envelope-style">${envCss}</style><style id="xmas-v2-style">${v2Css}</style></head>`, '样式插入点');
+page = replaceOnce(page, /<\/head>/i, () => `<style id="xmas-envelope-style">${envCss}</style><style id="xmas-v2-style">${v2Css}</style><style id="xmas-ui-polish-style">${polishCss}</style></head>`, '样式插入点');
 page = replaceOnce(page, /<body>/, () => `<body>\n${envMarkup}`, '信封结构插入点');
 page = replaceOnce(page, /<script type="module">/, () => `${read(here('v2.html'))}\n<script type="module">`, '操作栏插入点');
-page = replaceOnce(page, /<\/body>/i, () => `<script id="xmas-envelope-script">${envJs}</script><script id="xmas-v2-script">${v2Js}</script></body>`, '脚本插入点');
+page = replaceOnce(page, /<\/body>/i, () => `<script id="xmas-envelope-script">${envJs}</script><script id="xmas-v2-script">${v2Js}</script><script id="xmas-ui-polish-script">${polishJs}</script></body>`, '脚本插入点');
 
 // 3) 将内联 module 脚本（three + addons + 场景）打包成带内容 hash 的外部 ESM，并行请求/长期缓存
 const moduleOpen = '<script type="module">';
@@ -230,10 +232,11 @@ const swSource = [
 writeFileSync(join(OUT, 'sw.js'), swSource);
 
 // 6) 静态断言（DOM 在 index.html，场景/业务逻辑在 app 脚本中）
-const allCode = page + '\n' + appCode + '\n' + envJs + '\n' + v2Js;
+const allCode = page + '\n' + appCode + '\n' + envJs + '\n' + v2Js + '\n' + polishJs;
 const envPos = page.indexOf('<script id="xmas-envelope-script">');
 const v2Pos = page.indexOf('<script id="xmas-v2-script">');
-if (envPos < 0 || v2Pos < 0 || envPos > v2Pos) throw new Error('信封脚本应在 v2 脚本之前');
+const polishPos = page.indexOf('<script id="xmas-ui-polish-script">');
+if (envPos < 0 || v2Pos < 0 || polishPos < 0 || envPos > v2Pos || v2Pos > polishPos) throw new Error('脚本顺序应为 信封 -> v2 -> UI 增强');
 for (const [label, needle] of [
   ['信封结构', 'id="xmas-envelope"'],
   ['操作栏', 'id="xmas-dock"'],
@@ -252,6 +255,9 @@ for (const [label, needle] of [
   ['固定标题', 'id="main-title"'],
   ['外部模块脚本', `src="./${appFile}"`],
   ['Service Worker 注册', 'serviceWorker'],
+  ['UI 增强样式', 'id="xmas-ui-polish-style"'],
+  ['UI 增强脚本', 'id="xmas-ui-polish-script"'],
+  ['UI 增强应用名', 'u-setup-footer'],
 ]) {
   if (!allCode.includes(needle)) throw new Error(`缺少 ${label}：${needle}`);
 }

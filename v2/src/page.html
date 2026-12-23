@@ -2436,7 +2436,7 @@ h1 { word-break: break-word; }
                 if (!STATE.interactionEnabled) return;
                 if (event.button !== undefined && event.button !== 0) return;
                 const target = event.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #xmas-friend-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #u-menu-scrim, #xmas-modal, #xmas-friend-modal, #xmas-profile-error, #setup-screen, #xmas-toast, #xmas-envelope')) {
                     return;
                 }
 
@@ -2484,7 +2484,7 @@ h1 { word-break: break-word; }
                 }
                 if (!STATE.interactionEnabled) return;
                 const target = e.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #xmas-modal, #xmas-friend-modal, #setup-screen, #xmas-toast, #xmas-envelope')) {
+                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-menu, #u-menu-scrim, #xmas-modal, #xmas-friend-modal, #xmas-profile-error, #setup-screen, #xmas-toast, #xmas-envelope')) {
                     return;
                 }
                 lastTouchAt = Date.now();

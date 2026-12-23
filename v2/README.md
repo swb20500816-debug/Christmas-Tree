@@ -70,17 +70,19 @@ node scripts/build.mjs
 
 ### 性能与体积
 
-- 首屏 HTML 从 226,199 字节降到约 101 KB（gzip 约 28 KB）；原 Three.js + addons 约 1.3 MB 外链脚本打包压缩为约 580 KB 的 `app.<hash>.js`（gzip 约 149 KB），并移除 `public/vendor/three` 约 1.4 MB。
+- 首屏 HTML 从 226,199 字节降到 101,120 字节（接入 WorkBuddy UI 后约 133 KB，gzip 约 35 KB）；原 Three.js + addons 约 1.3 MB 外链脚本打包压缩为约 580 KB 的 `app.<hash>.js`（gzip 约 149 KB），并移除 `public/vendor/three` 约 1.4 MB。
 - 所有内联 CSS 与经典脚本做空白/语法压缩；模块脚本预加载（`modulepreload`）、Cinzel 字体预加载；首帧完成后再预加载背景音乐，避免 3 MB 音频与树脚本争带宽。
 - Service Worker 第二次打开可复用缓存的首屏 HTML/JS/字体，同时导航采用 network-first，部署新版本后优先拿到新 HTML 和新的 app hash；可以在链接后加 `?sw=0` 临时跳过注册/缓存，便于排查。
 - MediaPipe 手势资源（约 24 MB）只在用户开启摄像头手势时按需加载；两首 MP3 约 6 MB，在首帧后预加载。
-- 构建产物 `public/` 约 18 个文件、31.7 MB（主要体积是可选的手势模型/WASM 和两首音频；首访不开启手势、不计音频时首屏传输约 200 KB gzip）。
+- 构建产物 `public/` 约 18 个文件、31.7 MB（主要体积是可选的手势模型/WASM 和两首音频；首访不开启手势时首屏传输约 209 KB gzip，实际还需加上首帧后预加载的约 6 MB 音乐）。
+- **界面体验优化（WorkBuddy 插件产出，纯增量）**：`src/ui-polish.css` / `ui-polish.js` 由 WorkBuddy UI 优化子代理生成，在构建时注入到 v2 样式/脚本之后，不改 3D 场景和核心流程。包含：底部统一玻璃胶囊操作栏 + SVG 图标 + 照片数量角标；设置页字数统计、双曲音乐卡片、sticky 底栏（首屏始终能看到「开始」按钮）；更多菜单 MORE 标题、分组、图标、危险操作红色沉底、遮罩与关闭按钮；编辑/朋友弹窗右上角关闭、输入框 16px 防 iOS 缩放、朋友弹窗实底 sticky 底栏；火漆呼吸光环；三阶段加载进度；Toast 进度/错误态；照片聚焦 HUD。菜单遮罩 `#u-menu-scrim` 已加入树点击排除列表，点遮罩只关菜单、不会误触发树散开/聚拢。预览和对照说明保留在仓库外的 `.tmp/workbuddy-ui/`，线上预览历史地址为 `/preview/`。
 
 ## 目录
 
 - `src/page.html`：Starlit `dream-gold` 场景（已修复照片/星星朝向和照片分布）
 - `src/envelope.html` / `envelope.css` / `envelope.js` / `letter.json`：信封与长信
 - `src/v2.html` / `v2.css` / `v2.js`：底部操作栏、更多菜单、编辑信件祝福语弹窗、制作朋友专属页弹窗、与信封/树的事件衔接
+- `src/ui-polish.css` / `ui-polish.js`：WorkBuddy 产出的增量 UI/UX 体验优化（操作栏图标与角标、菜单分组、设置页 sticky 开始栏、Toast 进度、照片聚焦 HUD 等）
 - `scripts/build.mjs`：合并、注入、打包压缩、复制资源、生成 `public/`
 - `package.json`：构建依赖（esbuild）
 - `assets/last-christmas.mp3`、`assets/all-i-want-for-christmas-is-you.mp3`：默认双曲循环背景音乐（用户提供的原曲录音，96kbps 立体声 MP3，约 3.1 MB / 2.8 MB；版权归原权利人所有；未压缩原曲备份在仓库外的 `.tmp/audio-originals/`）
@@ -96,7 +98,7 @@ node scripts/build.mjs
 - 背景音乐受浏览器自动播放策略限制，若没有自动播放，点一下屏幕即可恢复；默认按顺序循环两首原曲（Wham!《Last Christmas》→ Mariah Carey《All I Want for Christmas Is You》），主线路加载失败/超时会自动切备用 jsDelivr 镜像；镜像 URL 固定到包含当前压缩音频的提交 `8f7e1a1163f61bd280468b3d73214ed879b90fcc`（`MUSIC_MIRROR_REVISION`），避免 jsDelivr 的 `@main` 旧缓存回退到未压缩大文件；更换默认音乐后需更新该提交号（并同时更新 main 与 gh-pages 分支）。可进入树后在「更多」里更换本地音频或恢复默认双曲循环。
 - 摄像头手势需要 HTTPS 或 localhost 且授予摄像头权限，不是手机端必需功能；开启后仍可触摸操作。
 - 摄像头手势用 2D 关键点 + PIP 关节角判定，并已用 Edge 无头 + 假摄像头验证 MediaPipe 模型加载、预览绘制、20fps 检测、3 帧防抖/500ms 冷却和状态机切换；用合成 21 点骨架覆盖张手、握拳、OK 捏合和单指误触。另用 Wikimedia Commons 开放许可真实手部照片校准：最终 6 张（张掌×3、握拳×1、OK 捏合×1、单指×1）6/6 通过；更早的 13 只清晰手部裁切也达到 13/13（握拳 5→TREE、摊掌 4→SCATTER、OK 捏合 4→FOCUS），另有 7 张手部在画面中太小/背景复杂时 MediaPipe 本身未检测到手。仍未在真实小米/vivo 手机摄像头上逐机型实测，实际识别受光线、距离、手部姿势影响。
-- 本机验证：Edge 无头（Chromium 移动端视口/触摸）60 项端到端检查（含双曲默认循环真实 ended 切歌、自定义单曲循环、恢复默认、信件正文编辑）、WebGL 降级/失败 4 项、失败路径与聚焦 13 项、开场动画专项 12 项、WebKit（iPhone Safari UA）17 项、VIVO / 夸克 UA 16 项检查通过；真实手部照片 6/6 通过；本机记忆专项 14 项检查通过（刷新恢复信件和照片、跳过信封恢复、运行时加照片保存、编辑信件保存、设置页清空、菜单清除、IndexedDB 不可用降级）；NFC/朋友专属页专项 20 项检查通过（通用/专属链接、导出 JSON、固定标题、专属页忽略本机记忆、隐藏编辑/导出/清除、模拟 NDEFReader 写入专属/通用链接、不支持与权限失败提示、专属文件慢加载时信封显示等待提示并在就绪后打开专属内容、缺失专属文件时显示“专属信还没上线”提示页并可返回通用圣诞树）；音乐网络专项 8 项检查通过（开始前预加载第一首、复用预加载音频播放、播放期间预加载第二首、本地失败自动切 gcore 镜像、双镜像 URL 声明、全部失败显示可重试提示、重试恢复本地主线路）；另做 MediaPipe 失败回滚与模块加载失败可见提示测试。WebKit 测试构建缺少 MP3 解码器（`MEDIA_ERR_SRC_NOT_SUPPORTED`），因此只验证了默认音乐资源接线，真实 Safari 支持 MP3；未在真实手机型号上逐机实测。
+- 本机验证：Edge 无头（Chromium 移动端视口/触摸）65 项端到端检查（含双曲默认循环真实 ended 切歌、自定义单曲循环、恢复默认、信件正文编辑、UI 增强的 sticky 开始按钮/照片角标/菜单分组/遮罩关闭不误触树/聚焦 HUD）、WebGL 降级/失败 4 项、失败路径与聚焦 13 项、开场动画专项 12 项、WebKit（iPhone Safari UA）17 项、VIVO / 夸克 UA 16 项检查通过；真实手部照片 6/6 通过；本机记忆专项 14 项检查通过（刷新恢复信件和照片、跳过信封恢复、运行时加照片保存、编辑信件保存、设置页清空、菜单清除、IndexedDB 不可用降级）；NFC/朋友专属页专项 20 项检查通过（通用/专属链接、导出 JSON、固定标题、专属页忽略本机记忆、隐藏编辑/导出/清除、模拟 NDEFReader 写入专属/通用链接、不支持与权限失败提示、专属文件慢加载时信封显示等待提示并在就绪后打开专属内容、缺失专属文件时显示“专属信还没上线”提示页并可返回通用圣诞树）；音乐网络专项 8 项检查通过（开始前预加载第一首、复用预加载音频播放、播放期间预加载第二首、本地失败自动切 gcore 镜像、双镜像 URL 声明、全部失败显示可重试提示、重试恢复本地主线路）；另做 MediaPipe 失败回滚与模块加载失败可见提示测试。WebKit 测试构建缺少 MP3 解码器（`MEDIA_ERR_SRC_NOT_SUPPORTED`），因此只验证了默认音乐资源接线，真实 Safari 支持 MP3；未在真实手机型号上逐机实测。
 
 ## 许可
 
