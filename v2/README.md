@@ -79,7 +79,7 @@ node scripts/build.mjs
 
 ### 性能与体积
 
-- 首屏 HTML 从 226,199 字节降到 101,120 字节（接入 WorkBuddy UI 与拾光风格/四形态后约 151 KB，gzip 约 39 KB）；原 Three.js + addons 约 1.3 MB 外链脚本打包压缩为约 588 KB 的 `app.<hash>.js`（gzip 约 152 KB），并移除 `public/vendor/three` 约 1.4 MB。
+- 首屏 HTML 从 226,199 字节降到 101,120 字节（接入 WorkBuddy UI 与拾光风格/四形态后为 156,585 字节，约 153 KB，gzip 约 41 KB）；原 Three.js + addons 约 1.3 MB 外链脚本打包压缩为约 588 KB 的 `app.<hash>.js`（gzip 约 152 KB），并移除 `public/vendor/three` 约 1.4 MB。
 - 所有内联 CSS 与经典脚本做空白/语法压缩；模块脚本预加载（`modulepreload`）、Cinzel 字体预加载；首帧完成后再预加载背景音乐，避免 3 MB 音频与树脚本争带宽。
 - Service Worker 第二次打开可复用缓存的首屏 HTML/JS/字体，同时导航采用 network-first，部署新版本后优先拿到新 HTML 和新的 app hash；可以在链接后加 `?sw=0` 临时跳过注册/缓存，便于排查。
 - MediaPipe 手势资源（约 24 MB）只在用户开启摄像头手势时按需加载；两首 MP3 约 6 MB，在首帧后预加载。
