@@ -70,13 +70,13 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 }
 #xmas-menu button:active, #xmas-menu a:active { background: rgba(240, 194, 122, .14); }
 
-/* 编辑信件祝福语 / 朋友专属页弹窗 */
-#xmas-modal, #xmas-friend-modal {
+/* 编辑信件祝福语 / 朋友专属页 / 直接分享弹窗 */
+#xmas-modal, #xmas-friend-modal, #xmas-share-modal {
   position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center;
   padding: 22px; background: rgba(3, 2, 1, .74);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
 }
-#xmas-modal[hidden], #xmas-friend-modal[hidden] { display: none !important; }
+#xmas-modal[hidden], #xmas-friend-modal[hidden], #xmas-share-modal[hidden] { display: none !important; }
 .xmas-modal-card {
   width: min(400px, 100%); box-sizing: border-box; padding: 24px 22px 20px;
   border-radius: 20px; border: 1px solid rgba(240, 194, 122, .3);
@@ -96,6 +96,39 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-modal-card label { display: block; margin: 14px 0 6px; font-size: 13px; color: #d9c4a2; }
 .xmas-modal-card textarea { display: block; }
 .xmas-friend-card { width: min(540px, 100%); max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.xmas-share-card { width: min(460px, 100%); max-height: 90vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.xmas-share-help { margin-bottom: 12px !important; }
+.xmas-share-file {
+  display: flex; align-items: center; gap: 12px;
+  margin: 2px 0 14px; padding: 12px 14px;
+  border: 1px solid rgba(240, 194, 122, .28); border-radius: 14px;
+  background: rgba(0, 0, 0, .22);
+}
+.xmas-share-file-icon {
+  width: 42px; height: 52px; flex: none;
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 9px; box-sizing: border-box;
+  border-radius: 8px 8px 10px 10px;
+  background: linear-gradient(160deg, #fae0b0 0%, #f0c27a 55%, #d9a55a 100%);
+  color: #2a1708; font: 800 10px/1 system-ui, sans-serif; letter-spacing: .04em;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.xmas-share-file-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.xmas-share-file-meta strong { font-size: 14px; font-weight: 600; color: #f6d9a4; word-break: break-all; }
+.xmas-share-file-meta span { font-size: 11.5px; line-height: 1.5; color: #a8967c; }
+.xmas-share-tip { margin-bottom: 10px !important; font-size: 12.5px !important; line-height: 1.75 !important; color: #d9c4a2 !important; }
+.xmas-share-steps { margin: 0 0 12px; padding-left: 20px; font-size: 12.5px; line-height: 1.75; color: #b9a98f; }
+.xmas-share-steps li { margin-bottom: 4px; }
+.xmas-share-steps code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f1d7aa; word-break: break-all; }
+.xmas-share-warn {
+  margin: 0 0 4px !important; padding: 9px 11px;
+  border: 1px solid rgba(240, 194, 122, .24); border-radius: 11px;
+  background: rgba(240, 194, 122, .06);
+  color: #c8b596 !important; font-size: 11.5px !important; line-height: 1.7 !important;
+}
+.xmas-share-card .xmas-modal-actions { flex-wrap: wrap; }
+.xmas-share-card .xmas-modal-actions #xmas-share-wechat { order: -1; flex: 1 1 100%; }
+.xmas-share-card .xmas-modal-actions #xmas-share-save { flex: 1 1 auto; }
 .xmas-friend-card .xmas-modal-actions {
   position: sticky; bottom: -20px; margin: 14px -22px -20px; padding: 14px 22px 16px;
   background: linear-gradient(180deg, rgba(12, 9, 6, 0), #0c0906 32%);
@@ -127,6 +160,7 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 /* 专属页固定内容：隐藏会改动内容或导出的入口 */
 html.xmas-fixed-profile [data-xmas-action="edit-letter"],
 html.xmas-fixed-profile [data-xmas-action="friend-export"],
+html.xmas-fixed-profile [data-xmas-action="share-generic"],
 html.xmas-fixed-profile [data-xmas-action="clear-memory"] { display: none !important; }
 .xmas-modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .xmas-modal-actions button {

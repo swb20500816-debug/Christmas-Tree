@@ -5,9 +5,17 @@
   <button type="button" id="xmas-more" class="xmas-dock-btn" aria-haspopup="true" aria-expanded="false">⋯ 更多</button>
 </div>
 
+<nav id="xmas-shapes" aria-label="粒子形态">
+  <button type="button" data-shape="tree" class="is-active" aria-pressed="true" title="圣诞树"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l4.2 5.5h-2.4l3.7 5H14l3.8 5.5H6.2L10 13.5H6.5l3.7-5H7.8L12 3z"/><path d="M12 19v2.2"/></svg><span>圣诞树</span></button>
+  <button type="button" data-shape="cloud" aria-pressed="false" title="星光云"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M18.5 16.5l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45z"/></svg><span>星光云</span></button>
+  <button type="button" data-shape="wreath" aria-pressed="false" title="圣诞花环"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="4.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="19" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="19" cy="16" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="5" cy="16" r="1.1" fill="currentColor" stroke="none"/><circle cx="5" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg><span>花环</span></button>
+  <button type="button" data-shape="heart" aria-pressed="false" title="爱心"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1 8.2 3 4.8 6.4 4.8c2 0 3.4 1.1 4.1 2.3.5.6.9 1.2 1.5 2.4.6-1.2 1-1.8 1.5-2.4.7-1.2 2.1-2.3 4.1-2.3 3.4 0 5.4 3.4 3.6 6.6C19 15.6 12 20 12 20z"/></svg><span>爱心</span></button>
+</nav>
+
 <div id="xmas-menu" role="menu" aria-label="更多设置" hidden>
   <button type="button" role="menuitem" data-xmas-action="edit-letter">编辑信件祝福语</button>
   <button type="button" role="menuitem" data-xmas-action="friend-export">制作朋友专属页</button>
+  <button type="button" role="menuitem" data-xmas-action="share-generic">直接分享给朋友</button>
   <button type="button" role="menuitem" data-xmas-action="music">选择背景音乐（自定义）</button>
   <button type="button" role="menuitem" data-xmas-action="music-default">恢复默认双曲循环</button>
   <button type="button" role="menuitem" data-xmas-action="clear-memory">清除本机保存的照片与信件</button>
@@ -25,6 +33,29 @@
     <div class="xmas-modal-actions">
       <button type="button" id="xmas-edit-cancel">取消</button>
       <button type="button" id="xmas-edit-save" class="xmas-primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-share-modal" hidden>
+  <div class="xmas-modal-card xmas-share-card" role="dialog" aria-modal="true" aria-labelledby="xmas-share-title">
+    <h2 id="xmas-share-title">直接分享给朋友</h2>
+    <p class="xmas-share-help">生成一个通用页面的 HTML 文件，在微信聊天里像发文件一样发给好友，不用再发一条链接。</p>
+    <div class="xmas-share-file" aria-hidden="true">
+      <div class="xmas-share-file-icon">HTML</div>
+      <div class="xmas-share-file-meta"><strong>圣诞树.html</strong><span>通用页面入口 · 约 2 KB · 不含照片和信件</span></div>
+    </div>
+    <p class="xmas-share-tip">好友点开文件后会自动打开这个通用圣诞树页面；对方可以在自己手机上填写照片和信件，内容只存在对方手机里。</p>
+    <ol class="xmas-share-steps">
+      <li>点「保存 HTML 文件」，或在手机上点「分享给微信好友」调起系统分享。</li>
+      <li>在微信聊天里选中这个 <code>.html</code> 文件发给好友（会显示为文件卡片）。</li>
+      <li>好友点开文件会自动跳转；如果只显示预览，点文件里的「打开圣诞树」按钮，或点右上角「···」→「用其他应用打开」。</li>
+    </ol>
+    <p class="xmas-share-warn">如果当前是在微信里打开这个网页，请先点右上角「···」→「在浏览器打开」再保存或分享，微信内置浏览器通常会拦截文件下载。微信不同版本的预览限制不同，文件里的按钮和链接是兜底入口。</p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-share-cancel">关闭</button>
+      <button type="button" id="xmas-share-save">保存 HTML 文件</button>
+      <button type="button" id="xmas-share-wechat" class="xmas-primary">分享给微信好友</button>
     </div>
   </div>
 </div>

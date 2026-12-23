@@ -355,6 +355,102 @@
     writeNfcLink(homeLinkUrl(), homeNfcBtn);
   });
 
+  // 直接分享给朋友：生成一个通用页面入口 HTML，可在微信里作为文件发给好友。
+  var shareModal = document.getElementById('xmas-share-modal');
+  var shareCancelBtn = document.getElementById('xmas-share-cancel');
+  var shareSaveBtn = document.getElementById('xmas-share-save');
+  var shareWechatBtn = document.getElementById('xmas-share-wechat');
+  var SHARE_FILE_NAME = '圣诞树.html';
+  function sharePageUrl() {
+    return new URL('./', location.href).href;
+  }
+  function buildShareHtml() {
+    var url = sharePageUrl();
+    var attr = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return [
+      '<!doctype html>',
+      '<html lang="zh-CN">',
+      '<head>',
+      '<meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+      '<meta http-equiv="refresh" content="0;url=' + attr + '">',
+      '<title>圣诞树 · 点开进入</title>',
+      '</head>',
+      '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(120% 90% at 50% 10%,#2a1a0b 0%,#0d0804 55%,#050302 100%);color:#f8ecd6;font:15px/1.7 system-ui,-apple-system,PingFang SC,Microsoft YaHei,sans-serif">',
+      '<main style="width:min(420px,100%);box-sizing:border-box;padding:28px 22px 24px;text-align:center;border:1px solid rgba(240,194,122,.34);border-radius:22px;background:linear-gradient(160deg,rgba(40,27,15,.94),rgba(12,8,5,.96));box-shadow:0 24px 70px rgba(0,0,0,.6)">',
+      '<div style="font-size:30px;line-height:1;color:#f0c27a;margin-bottom:12px" aria-hidden="true">✦</div>',
+      '<h1 style="margin:0 0 8px;font:500 22px/1.4 Georgia,SimSun,serif;letter-spacing:.04em;color:#f6d9a4">你的圣诞树已经准备好了</h1>',
+      '<p style="margin:0 0 14px;color:#cdbb9f;font-size:13px">正在为你打开通用圣诞树页面…</p>',
+      '<a id="xmas-open" href="' + attr + '" style="display:inline-block;margin:8px 0 16px;padding:12px 28px;border-radius:999px;background:linear-gradient(135deg,#fae0b0,#f0c27a 55%,#e0a85c);color:#2a1708;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(240,194,122,.25)">打开圣诞树</a>',
+      '<p style="margin:0;font-size:12px;line-height:1.7;color:#a8967c">如果没有自动跳转，请点上面的按钮。<br>在微信里若只显示预览，请点右上角「···」→「用其他应用打开」。</p>',
+      '</main>',
+      '</body>',
+      '</html>'
+    ].join('\n');
+  }
+  function saveShareFile() {
+    var html = buildShareHtml();
+    var blob = new Blob([String.fromCharCode(0xFEFF), html], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = SHARE_FILE_NAME;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+  }
+  function openShareModal() {
+    if (window.__xmasFriendProfile) return;
+    if (!shareModal) return;
+    shareModal.hidden = false;
+    setTimeout(function () { if (shareSaveBtn) shareSaveBtn.focus(); }, 60);
+  }
+  function closeShareModal() {
+    if (shareModal) shareModal.hidden = true;
+  }
+  if (shareCancelBtn) shareCancelBtn.addEventListener('click', closeShareModal);
+  if (shareModal) {
+    shareModal.addEventListener('click', function (e) { if (e.target === shareModal) closeShareModal(); });
+  }
+  if (shareSaveBtn) {
+    shareSaveBtn.addEventListener('click', function () {
+      saveShareFile();
+      toast('已保存「' + SHARE_FILE_NAME + '」，请在微信里作为文件发给好友');
+    });
+  }
+  if (shareWechatBtn) {
+    shareWechatBtn.addEventListener('click', function () {
+      var html = buildShareHtml();
+      var file = null;
+      try { file = new File([String.fromCharCode(0xFEFF), html], SHARE_FILE_NAME, { type: 'text/html' }); } catch (e) {}
+      var canShareFiles = false;
+      try {
+        canShareFiles = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+      } catch (e) {}
+      if (canShareFiles) {
+        shareWechatBtn.disabled = true;
+        var restore = function () { shareWechatBtn.disabled = false; };
+        try {
+          navigator.share({ files: [file], title: '圣诞树 · 通用页面', text: '点开这个 HTML 文件，进入通用圣诞树页面' }).then(function () {
+            toast('已打开发送面板，请选择微信好友发送');
+          }).catch(function (err) {
+            if (err && err.name === 'AbortError') { restore(); return; }
+            saveShareFile();
+            toast('无法调起系统分享，已保存 HTML 文件，请在微信里发给好友');
+          }).then(restore, restore);
+        } catch (e) {
+          saveShareFile();
+          toast('无法调起系统分享，已保存 HTML 文件，请在微信里发给好友');
+          restore();
+        }
+        return;
+      }
+      saveShareFile();
+      toast('已保存「' + SHARE_FILE_NAME + '」，请在微信里作为文件发给好友');
+    });
+  }
+
   /* ---------- 6. 全屏 / 摄像头 / 隐藏界面 ---------- */
   function toggleFullscreen() {
     var active = document.fullscreenElement || document.webkitFullscreenElement;
@@ -402,6 +498,7 @@
     setMenu(false);
     closeLetterModal();
     closeFriendModal();
+    closeShareModal();
   }
   var restoreBtn = document.getElementById('xmas-restore');
   if (restoreBtn) restoreBtn.addEventListener('click', function () { setUiHidden(false); });
@@ -413,6 +510,7 @@
       setMenu(false);
       if (action === 'edit-letter') openLetterModal();
       else if (action === 'friend-export') openFriendModal();
+      else if (action === 'share-generic') openShareModal();
       else if (action === 'music') { var mi = document.getElementById('live-music-input'); if (mi) mi.click(); }
       else if (action === 'music-default') {
         if (window.XmasUseDefaultMusic) {
@@ -442,7 +540,8 @@
     var tag = (e.target && e.target.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.key === 'Escape') {
-      if (friendModal && !friendModal.hidden) closeFriendModal();
+      if (shareModal && !shareModal.hidden) closeShareModal();
+      else if (friendModal && !friendModal.hidden) closeFriendModal();
       else if (modal && !modal.hidden) closeLetterModal();
       else if (menu && !menu.hidden) setMenu(false);
     }
@@ -450,6 +549,17 @@
       setUiHidden(!docEl.classList.contains('xmas-ui-hidden'));
     }
   });
+
+  // 底部四形态切换栏：圣诞树 / 星光云 / 圣诞花环 / 爱心
+  var shapeNav = document.getElementById('xmas-shapes');
+  if (shapeNav) {
+    shapeNav.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-shape]') : null;
+      if (!btn) return;
+      var shape = btn.getAttribute('data-shape');
+      if (window.__xmasSetShape) window.__xmasSetShape(shape);
+    });
+  }
 
   // 专属页加载结果提示（异步 fetch 完成后）
   if (window.__xmasMemoryReady && window.__xmasMemoryReady.then) {

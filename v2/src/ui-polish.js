@@ -119,7 +119,7 @@
   }
 
   /* ---------- 2. 弹窗：右上角关闭按钮 ---------- */
-  [['xmas-modal', 'xmas-modal-title'], ['xmas-friend-modal', 'xmas-friend-title']].forEach(function (pair) {
+  [['xmas-modal', 'xmas-modal-title'], ['xmas-friend-modal', 'xmas-friend-title'], ['xmas-share-modal', 'xmas-share-title']].forEach(function (pair) {
     var overlay = doc.getElementById(pair[0]);
     if (!overlay) return;
     var card = overlay.querySelector('.xmas-modal-card');
@@ -259,7 +259,7 @@
   }
   if (photoBtn) {
     syncPhotoBadge();
-    setInterval(syncPhotoBadge, 1200);
+    setInterval(syncPhotoBadge, 400);
     window.addEventListener('xmas:mode', syncPhotoBadge);
   }
 
