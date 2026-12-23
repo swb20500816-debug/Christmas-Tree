@@ -80,10 +80,10 @@
         }
       }
       insertBeforeAction('edit-letter', el('div', 'u-menu-label u-menu-label--content', '内容与分享'));
-      insertBeforeAction('music', el('div', 'u-menu-sep'));
-      insertBeforeAction('music', el('div', 'u-menu-label', '背景音乐'));
-      insertBeforeAction('camera', el('div', 'u-menu-sep'));
-      insertBeforeAction('camera', el('div', 'u-menu-label', '手势与显示'));
+      insertBeforeAction('music-toggle', el('div', 'u-menu-sep'));
+      insertBeforeAction('music-toggle', el('div', 'u-menu-label', '背景音乐'));
+      insertBeforeAction('gesture-guide', el('div', 'u-menu-sep'));
+      insertBeforeAction('gesture-guide', el('div', 'u-menu-label', '手势与显示'));
       // 清除本机记录属于破坏性操作，单独沉底并加分隔线
       var clearBtn = menu.querySelector('[data-xmas-action="clear-memory"]');
       if (clearBtn) {
@@ -160,7 +160,7 @@
     musicNote.textContent = '';
     musicNote.appendChild(el('div', 'u-track', '《Last Christmas》'));
     musicNote.appendChild(el('div', 'u-track', '《All I Want for Christmas Is You》'));
-    musicNote.appendChild(el('div', 'u-music-hint', '进入后自动循环播放，可在圣诞树界面「更多」中更换自定义音频。'));
+          musicNote.appendChild(el('div', 'u-music-hint', '进入后自动循环播放，可在圣诞树界面「更多」中开启或关闭背景音乐。'));
   }
 
   /* ---------- 4. 加载页：阶段进度 ---------- */

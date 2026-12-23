@@ -89,6 +89,7 @@
   function syncMenuTexts() {
     if (!menu) return;
     syncCameraPreviewText();
+    syncMusicMenuText();
     if (typeof syncCameraMenuItem === 'function') syncCameraMenuItem();
   }
   function setMenu(open) {
@@ -110,6 +111,7 @@
       setMenu(false);
     });
   }
+  setTimeout(function () { syncMenuTexts(); }, 1600);
 
   /* ---------- 4. 文件：加照片 / 换音乐 ---------- */
   var photoInput = document.getElementById('live-photo-input');
@@ -153,19 +155,6 @@
         }
         photoBusy = false;
       })();
-    });
-  }
-
-  var musicInput = document.getElementById('live-music-input');
-  if (musicInput) {
-    musicInput.addEventListener('change', function () {
-      var file = musicInput.files && musicInput.files[0];
-      musicInput.value = '';
-      if (!file) return;
-      if (window.XmasSetMusic) {
-        window.XmasSetMusic(file);
-        toast('已切换为自定义音乐（单曲循环）');
-      }
     });
   }
 
@@ -521,6 +510,25 @@
     });
   }
 
+  /* ---------- 5.1 手势指南弹窗 ---------- */
+  var gestureModal = document.getElementById('xmas-gesture-modal');
+  var gestureCloseBtn = document.getElementById('xmas-gesture-close');
+  var gestureGuideAutoShown = false;
+  function openGestureGuide() {
+    if (!gestureModal) return;
+    setMenu(false);
+    gestureModal.hidden = false;
+    setTimeout(function () { if (gestureCloseBtn) gestureCloseBtn.focus(); }, 60);
+  }
+  function closeGestureGuide() {
+    if (gestureModal) gestureModal.hidden = true;
+  }
+  window.XmasOpenGestureGuide = openGestureGuide;
+  if (gestureCloseBtn) gestureCloseBtn.addEventListener('click', closeGestureGuide);
+  if (gestureModal) {
+    gestureModal.addEventListener('click', function (e) { if (e.target === gestureModal) closeGestureGuide(); });
+  }
+
   /* ---------- 6. 全屏 / 摄像头 / 隐藏界面 ---------- */
   function toggleFullscreen() {
     var active = document.fullscreenElement || document.webkitFullscreenElement;
@@ -542,6 +550,12 @@
     var ready = window.__xmasCamReady ? window.__xmasCamReady() : false;
     cameraAction.textContent = ready ? '摄像头手势已开启' : '开启摄像头手势';
   }
+  function syncMusicMenuText() {
+    var musicAction = menu && menu.querySelector('[data-xmas-action="music-toggle"]');
+    if (!musicAction) return;
+    var enabled = window.__xmasMusicEnabled ? !!window.__xmasMusicEnabled() : true;
+    musicAction.textContent = enabled ? '背景音乐（已开启）' : '背景音乐（已关闭）';
+  }
   function enableCameraFromMenu() {
     if (window.__xmasCamReady && window.__xmasCamReady()) { toast('摄像头手势已开启'); return; }
     if (!window.__xmasEnableCamera) { toast('当前环境不支持摄像头'); return; }
@@ -551,7 +565,11 @@
       if (wrap) wrap.style.opacity = '0.65';
       syncCameraMenuItem();
       syncCameraPreviewText();
-      toast('手势已开启：张手散开、握拳聚拢、捏合看照片');
+      toast('手势已开启，可查看手势说明');
+      if (!gestureGuideAutoShown) {
+        gestureGuideAutoShown = true;
+        openGestureGuide();
+      }
     }).catch(function (err) {
       toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
     });
@@ -569,6 +587,7 @@
     closeLetterModal();
     closeFriendModal();
     closeShareModal();
+    closeGestureGuide();
   }
   var restoreBtn = document.getElementById('xmas-restore');
   if (restoreBtn) restoreBtn.addEventListener('click', function () { setUiHidden(false); });
@@ -581,15 +600,16 @@
       if (action === 'edit-letter') openLetterModal();
       else if (action === 'friend-export') openFriendModal();
       else if (action === 'share-generic') openShareModal();
-      else if (action === 'music') { var mi = document.getElementById('live-music-input'); if (mi) mi.click(); }
-      else if (action === 'music-default') {
-        if (window.XmasUseDefaultMusic) {
-          window.XmasUseDefaultMusic();
-          toast('已恢复默认双曲循环');
+      else if (action === 'music-toggle') {
+        if (typeof window.XmasMusicToggle === 'function') {
+          var musicEnabled = !!window.XmasMusicToggle();
+          syncMusicMenuText();
+          toast(musicEnabled ? '背景音乐已开启' : '背景音乐已关闭');
         } else {
           toast('当前环境不支持切换音乐');
         }
       }
+      else if (action === 'gesture-guide') openGestureGuide();
       else if (action === 'clear-memory') {
         if (window.__xmasFriendProfile) return;
         if (window.confirm && !window.confirm('清除本机保存的照片和信件祝福语？当前画面不会改变，下次打开不再自动恢复。')) return;
@@ -610,7 +630,8 @@
     var tag = (e.target && e.target.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.key === 'Escape') {
-      if (shareModal && !shareModal.hidden) closeShareModal();
+      if (gestureModal && !gestureModal.hidden) closeGestureGuide();
+      else if (shareModal && !shareModal.hidden) closeShareModal();
       else if (friendModal && !friendModal.hidden) closeFriendModal();
       else if (modal && !modal.hidden) closeLetterModal();
       else if (menu && !menu.hidden) setMenu(false);

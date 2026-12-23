@@ -271,15 +271,17 @@ h1 { word-break: break-word; }
         // --- GLOBAL VARIABLES ---
         const XMAS_MAX_PHOTOS = 20;
         const XMAS_PHOTO_MAX_SIDE = 800;
+        const XMAS_PHOTO_HD_MAX_SIDE = 1920;
+        const XMAS_PHOTO_HD_QUALITY = 0.85;
         window.XMAS_MAX_PHOTOS = XMAS_MAX_PHOTOS;
+        window.XMAS_PHOTO_HD_MAX_SIDE = XMAS_PHOTO_HD_MAX_SIDE;
         let selectedPhotos = [];
-        let userAudio = null;
         let isCameraReady = false;
         let globalStream = null;
         let photoTask = Promise.resolve();
         let musicAudio = null;
-        let musicUrl = null;
-        let musicSource = null; // 'default' | 'custom'
+        let musicSource = null; // 'default'
+        let musicEnabled = true;
         let musicTrackIndex = 0;
         let musicExhausted = false;
         let musicWatchdog = 0;
@@ -387,7 +389,9 @@ h1 { word-break: break-word; }
                 if (!p || typeof p.src !== 'string' || p.src.indexOf('data:image/') !== 0) continue;
                 const aspect = Number(p.aspect);
                 if (!(aspect > 0)) continue;
-                out.push({ src: p.src, aspect: aspect });
+                const item = { src: p.src, aspect: aspect };
+                if (typeof p.hd === 'string' && p.hd.indexOf('data:image/') === 0) item.hd = p.hd;
+                out.push(item);
                 if (out.length >= XMAS_MAX_PHOTOS) break;
             }
             return out;
@@ -481,7 +485,7 @@ h1 { word-break: break-word; }
             if (window.XmasSetLetter) window.XmasSetLetter(v || defaultLetterText());
         };
         window.XmasSyncMemoryPhotos = function () {
-            const list = window.__xmasGetPhotos ? window.__xmasGetPhotos() : [];
+            const list = window.__xmasGetPhotos ? window.__xmasGetPhotos(true) : [];
             return queueMemorySave(function () { return writeSavedPhotos(list); });
         };
         window.__xmasMemoryClear = function () {
@@ -691,7 +695,23 @@ h1 { word-break: break-word; }
                 ctx.fillStyle = '#f6ead6';
                 ctx.fillRect(0, 0, w, h);
                 ctx.drawImage(img, 0, 0, w, h);
-                return { src: canvas.toDataURL('image/jpeg', 0.82), aspect: w / h };
+                // 树上只用 800px 小图；另存一张长边 1920px 的高清图，只在点开照片时解码使用。
+                const hdScale = Math.min(1, XMAS_PHOTO_HD_MAX_SIDE / Math.max(sw, sh));
+                const hw = Math.max(1, Math.round(sw * hdScale));
+                const hh = Math.max(1, Math.round(sh * hdScale));
+                let hd = null;
+                if (hw > w || hh > h) {
+                    const hdCanvas = document.createElement('canvas');
+                    hdCanvas.width = hw; hdCanvas.height = hh;
+                    const hdCtx = hdCanvas.getContext('2d');
+                    hdCtx.fillStyle = '#f6ead6';
+                    hdCtx.fillRect(0, 0, hw, hh);
+                    hdCtx.drawImage(img, 0, 0, hw, hh);
+                    hd = hdCanvas.toDataURL('image/jpeg', XMAS_PHOTO_HD_QUALITY);
+                }
+                const result = { src: canvas.toDataURL('image/jpeg', 0.82), aspect: w / h };
+                if (hd) result.hd = hd;
+                return result;
             } finally {
                 URL.revokeObjectURL(loaded.url);
             }
@@ -716,7 +736,7 @@ h1 { word-break: break-word; }
         function showMusicHintOnce() {
             if (musicPlayHinted) return;
             musicPlayHinted = true;
-            musicToast('浏览器暂时拦截了音乐，点一下屏幕或「更多 → 恢复默认双曲循环」重试');
+            musicToast('浏览器暂时拦截了音乐，点一下屏幕重试，或在「更多」里打开背景音乐');
         }
         function audioReady(audio) { return !!audio && audio.readyState >= 2 && !audio.error; }
         function markAudioFailed(audio, idx) {
@@ -822,7 +842,7 @@ h1 { word-break: break-word; }
             if (nextIdx < 0) {
                 musicExhausted = true;
                 clearMusicWatchdog();
-                musicToast('音乐加载失败，点一下屏幕重试，或在「更多」里恢复默认双曲循环');
+                musicToast('音乐加载失败，点一下屏幕重试，或在「更多」里重新打开背景音乐');
                 return;
             }
             audio.__xmasSourceIdx = nextIdx;
@@ -833,7 +853,7 @@ h1 { word-break: break-word; }
             playMusicAudio();
         }
         function playMusicAudio() {
-            if (!musicAudio) return;
+            if (!musicAudio || !musicEnabled) return;
             const audio = musicAudio;
             const srcIdx = audio.__xmasSourceIdx || 0;
             try {
@@ -851,30 +871,12 @@ h1 { word-break: break-word; }
                 if (musicSource === 'default') advanceDefaultSource();
             }
         }
-        function setMusicSource(src, source) {
-            clearMusicWatchdog();
-            clearPreloadedDefaults();
-            musicExhausted = false;
-            musicHasSwitchedLine = false;
-            if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
-            // src 可能是刚创建的新 blob URL，不能把正在使用的新地址一起 revoke 掉。
-            if (musicUrl && musicUrl !== src) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
-            musicSource = source;
-            musicAudio = new Audio(src);
-            musicAudio.loop = true; // 自定义音乐：单曲循环
-            musicAudio.volume = 0.5;
-            musicAudio.preload = 'auto';
-            musicAudio.setAttribute('playsinline', '');
-            playMusicAudio();
-        }
         function playDefaultTrack(index) {
             const total = DEFAULT_MUSIC_PLAYLIST.length;
-            if (!total) return;
+            if (!total || !musicEnabled) return;
             musicTrackIndex = ((index % total) + total) % total;
-            userAudio = null;
             clearMusicWatchdog();
             if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
-            if (musicUrl) { try { URL.revokeObjectURL(musicUrl); } catch (e) {} musicUrl = null; }
             musicSource = 'default';
             musicExhausted = false;
             musicHasSwitchedLine = false;
@@ -888,7 +890,7 @@ h1 { word-break: break-word; }
             preloadDefaultTrack((musicTrackIndex + 1) % total);
         }
         function startDefaultMusic() {
-            if (userAudio) { if (musicAudio) playMusicAudio(); return; }
+            if (!musicEnabled) return;
             if (musicSource !== 'default' || !musicAudio) {
                 playDefaultTrack(0);
             } else if (musicExhausted || !!musicAudio.error) {
@@ -898,17 +900,23 @@ h1 { word-break: break-word; }
                 playMusicAudio();
             }
         }
-        function startMusicFromBlob(file) {
-            if (!file) return;
-            userAudio = file;
-            const previousUrl = musicUrl;
-            musicUrl = URL.createObjectURL(file);
-            setMusicSource(musicUrl, 'custom');
-            if (previousUrl && previousUrl !== musicUrl) { try { URL.revokeObjectURL(previousUrl); } catch (e) {} }
-        }
-        window.XmasSetMusic = startMusicFromBlob;
-        // 「更多」→「恢复默认双曲循环」：丢弃自定义音乐并回到第一首。
-        window.XmasUseDefaultMusic = function () { playDefaultTrack(0); };
+        window.__xmasMusicEnabled = function () { return musicEnabled; };
+        // 「更多」→「背景音乐」开关：关掉即暂停当前曲目，重新打开时从当前曲目继续。
+        window.XmasMusicToggle = function () {
+            musicEnabled = !musicEnabled;
+            if (musicEnabled) {
+                if (musicSource === 'default' && musicAudio && !musicExhausted && !musicAudio.error) {
+                    if (musicAudio.readyState < 2) armMusicWatchdog(musicAudio);
+                    playMusicAudio();
+                } else {
+                    playDefaultTrack(musicTrackIndex || 0);
+                }
+            } else {
+                if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
+                clearMusicWatchdog();
+            }
+            return musicEnabled;
+        };
         window.__xmasMusicNext = function () {
             if (musicSource === 'default') playDefaultTrack(musicTrackIndex + 1);
         };
@@ -927,6 +935,7 @@ h1 { word-break: break-word; }
         };
         window.__xmasMusicState = function () {
             return {
+                enabled: musicEnabled,
                 source: musicSource,
                 paused: musicAudio ? musicAudio.paused : null,
                 currentSrc: musicAudio ? musicAudio.currentSrc : '',
@@ -945,7 +954,7 @@ h1 { word-break: break-word; }
         };
         // iOS/Safari 可能拦截非手势触发的 play()：任何一次触摸都尝试恢复默认或已选音乐
         document.addEventListener('pointerdown', function () {
-            if (!musicAudio || !musicAudio.paused) return;
+            if (!musicEnabled || !musicAudio || !musicAudio.paused) return;
             if (document.documentElement.classList.contains('xmas-envelope-locked')) return;
             if (musicSource === 'default') {
                 if (musicExhausted || musicAudio.error) {
@@ -954,8 +963,6 @@ h1 { word-break: break-word; }
                     if (musicAudio.readyState < 2) armMusicWatchdog(musicAudio);
                     playMusicAudio();
                 }
-            } else {
-                playMusicAudio();
             }
         }, { passive: true });
 
@@ -998,7 +1005,7 @@ h1 { word-break: break-word; }
             if (started || finishingSetup) return;
             finishingSetup = true;
             // 必须在这次点击的手势上下文中启动音乐，等照片处理完再播放会被浏览器拦截。
-            if (userAudio) { if (musicAudio) playMusicAudio(); } else { startDefaultMusic(); }
+            if (musicEnabled) startDefaultMusic();
             const startBtn = document.getElementById('start-btn');
             if (startBtn) startBtn.innerText = '正 在 挂 上 照 片…';
             try { if (window.__xmasMemoryReady) await window.__xmasMemoryReady; } catch (e) {}
@@ -1007,7 +1014,7 @@ h1 { word-break: break-word; }
             window.XmasSaveLetter(letter);
             syncLetterToEnvelope();
 
-            if (musicAudio && musicAudio.paused) playMusicAudio();
+            if (musicEnabled && musicAudio && musicAudio.paused) playMusicAudio();
 
             const setupScreen = document.getElementById('setup-screen');
             started = true;
@@ -1325,7 +1332,9 @@ h1 { word-break: break-word; }
             snow: { count: 480, speed: 0.9 },
             camera: { z: 52 }
         };
-        const STATE = { mode: 'TREE', shape: 'tree', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false };
+        const STATE = { mode: 'TREE', shape: 'tree', focusTarget: null, hand: { detected: false, x: 0, y: 0 }, rotation: { x: 0, y: 0 }, photoIndex: -1, hasExpandedOnce: false, interactionEnabled: false, autoSpin: 1, autoResumeAt: 0 };
+        // 手动拖动旋转状态：拖动时暂停自动旋转，松手后按速度惯性衰减，再平滑恢复自动缓转。
+        const DRAG = { active: false, moved: false, touch: false, startX: 0, startY: 0, lastX: 0, lastY: 0, lastT: 0, velocityY: 0, target: null };
         let lastMode = null;
 
         let scene, camera, renderer, composer, mainGroup, bloomPass = null;
@@ -1377,10 +1386,11 @@ h1 { word-break: break-word; }
             photos.forEach(photoData => {
                 if (added >= room) return;
                 if (!photoData || !photoData.src) return;
-                addPhotoParticle(photoData.src, photoData.aspect || 1);
+                addPhotoParticle(photoData.src, photoData.aspect || 1, photoData.hd || null);
                 added++;
             });
             if (added && INTRO.running) refreshIntroPhotoSchedule();
+            if (added) scheduleHdPhotoPrewarm(220);
             // 树已经显示后通过「+ 照片」追加的照片也写入本机记忆；设置页开始时会单独保存。
             if (added && document.documentElement.classList.contains('xmas-started') && window.XmasSyncMemoryPhotos) {
                 window.XmasSyncMemoryPhotos();
@@ -1390,10 +1400,12 @@ h1 { word-break: break-word; }
         window.__xmasPhotoCount = function () {
             return particleSystem.filter(p => p.type === 'PHOTO').length;
         };
-        window.__xmasGetPhotos = function () {
+        window.__xmasGetPhotos = function (includeHd) {
             return particleSystem.filter(p => p.type === 'PHOTO').map(function (p) {
                 var meta = (p.mesh && p.mesh.userData && p.mesh.userData.photo) || {};
-                return { src: meta.src || '', aspect: meta.aspect || 1 };
+                var out = { src: meta.src || '', aspect: meta.aspect || 1 };
+                if (includeHd && meta.hd) out.hd = meta.hd;
+                return out;
             });
         };
         window.__xmasPhotoScreenPos = function (index) {
@@ -2489,7 +2501,150 @@ h1 { word-break: break-word; }
         }
 
         // ---------- 照片 ----------
-        function addPhotoParticle(src, aspect) {
+        // 树上纹理只用 800px 小图；点开照片时才解码 1920px 高清图，最多缓存 3 张并释放最久未用的。
+        const HD_CACHE_MAX = 3;
+        const hdTextureCache = new Map();
+        const hdTextureLoading = new Set();
+        const hdTextureFailed = new Set();
+        let hdEpoch = 0;
+        function hdImageSize(texture) {
+            const img = texture && texture.image;
+            if (!img) return null;
+            const w = img.naturalWidth || img.width || 0;
+            const h = img.naturalHeight || img.height || 0;
+            return w && h ? [w, h] : null;
+        }
+        function restorePhotoLowTexture(group) {
+            const mat = group && group.userData && group.userData.photoMat;
+            if (!mat || !mat.userData || !mat.userData.lowMap) return;
+            if (mat.map !== mat.userData.lowMap) {
+                mat.map = mat.userData.lowMap;
+                mat.needsUpdate = true;
+            }
+            mat.userData.hdApplied = false;
+        }
+        function ensureHdTexture(group) {
+            const meta = group && group.userData && group.userData.photo;
+            if (!meta || !meta.hd || hdTextureCache.has(group) || hdTextureLoading.has(group) || hdTextureFailed.has(group)) return;
+            hdTextureLoading.add(group);
+            const epoch = hdEpoch;
+            const img = new Image();
+            img.onload = function () {
+                hdTextureLoading.delete(group);
+                const mat = group.userData && group.userData.photoMat;
+                if (epoch !== hdEpoch || !mat || photoGroups.indexOf(group) < 0) return;
+                const tex = new THREE.Texture(img);
+                tex.colorSpace = THREE.SRGBColorSpace;
+                tex.needsUpdate = true;
+                hdTextureCache.set(group, tex);
+                // 超出上限时释放最久未用的高清纹理；若它正在聚焦，先切回小图。
+                while (hdTextureCache.size > HD_CACHE_MAX) {
+                    let oldest = null;
+                    for (const key of hdTextureCache.keys()) {
+                        if (key !== group && key !== STATE.focusTarget) { oldest = key; break; }
+                    }
+                    if (!oldest) break;
+                    const oldTex = hdTextureCache.get(oldest);
+                    hdTextureCache.delete(oldest);
+                    restorePhotoLowTexture(oldest);
+                    if (oldTex) oldTex.dispose();
+                }
+                if (STATE.mode === 'FOCUS' && STATE.focusTarget === group && mat.map !== tex) {
+                    mat.map = tex;
+                    mat.userData.hdApplied = true;
+                    mat.needsUpdate = true;
+                }
+            };
+            img.onerror = function () {
+                hdTextureLoading.delete(group);
+                hdTextureFailed.add(group);
+            };
+            img.src = meta.hd;
+        }
+        function releaseHdTextures() {
+            hdEpoch++;
+            hdTextureCache.forEach(function (tex, group) {
+                restorePhotoLowTexture(group);
+                if (tex && tex.dispose) tex.dispose();
+            });
+            hdTextureCache.clear();
+            hdTextureLoading.clear();
+        }
+        function prewarmHdNeighbors(group) {
+            if (STATE.mode !== 'FOCUS') return;
+            const list = particleSystem.filter(function (p) { return p.type === 'PHOTO'; }).map(function (p) { return p.mesh; });
+            const idx = list.indexOf(group);
+            if (idx < 0 || list.length < 2) return;
+            const neighbors = [list[(idx + 1) % list.length], list[(idx - 1 + list.length) % list.length]];
+            neighbors.forEach(function (g, order) {
+                if (!g || g === group) return;
+                const meta = g.userData && g.userData.photo;
+                if (!meta || !meta.hd || hdTextureCache.has(g) || hdTextureLoading.has(g) || hdTextureFailed.has(g)) return;
+                setTimeout(function () {
+                    if (STATE.mode !== 'FOCUS') return;
+                    ensureHdTexture(g);
+                }, 240 + order * 200);
+            });
+        }
+        let hdPrewarmTimer = 0;
+        function scheduleHdPhotoPrewarm(delay) {
+            if (hdPrewarmTimer) { clearTimeout(hdPrewarmTimer); hdPrewarmTimer = 0; }
+            if (!particleSystem.some(function (p) { return p.type === 'PHOTO' && p.mesh && p.mesh.userData && p.mesh.userData.photo && p.mesh.userData.photo.hd; })) return;
+            hdPrewarmTimer = setTimeout(function () {
+                hdPrewarmTimer = 0;
+                if (INTRO.running || STATE.mode === 'FOCUS') return;
+                const list = particleSystem.filter(function (p) { return p.type === 'PHOTO'; }).map(function (p) { return p.mesh; });
+                let started = 0;
+                function idleStep() {
+                    if (STATE.mode === 'FOCUS' || started >= HD_CACHE_MAX) return;
+                    while (list.length && started < HD_CACHE_MAX) {
+                        const g = list.shift();
+                        const meta = g && g.userData && g.userData.photo;
+                        if (!meta || !meta.hd || hdTextureCache.has(g) || hdTextureLoading.has(g) || hdTextureFailed.has(g)) continue;
+                        started++;
+                        ensureHdTexture(g);
+                    }
+                    if (list.length && started < HD_CACHE_MAX) {
+                        if (typeof requestIdleCallback === 'function') requestIdleCallback(idleStep, { timeout: 1500 });
+                        else setTimeout(idleStep, 350);
+                    }
+                }
+                idleStep();
+            }, typeof delay === 'number' ? delay : 600);
+        }
+        window.addEventListener('xmas:intro-done', function () {
+            if (hdPrewarmTimer) { clearTimeout(hdPrewarmTimer); hdPrewarmTimer = 0; }
+            scheduleHdPhotoPrewarm(200);
+        });
+        window.__xmasHdState = function () {
+            if (typeof STATE === 'undefined') return { maxSide: XMAS_PHOTO_HD_MAX_SIDE, cacheSize: 0, cacheMax: HD_CACHE_MAX, loading: 0, photos: [], focusIndex: -1, focusHd: false };
+            const photos = particleSystem.filter(function (p) { return p.type === 'PHOTO'; });
+            const listed = photos.map(function (p) {
+                const g = p.mesh;
+                const mat = g.userData && g.userData.photoMat;
+                const meta = (g.userData && g.userData.photo) || {};
+                return {
+                    hasHd: !!meta.hd,
+                    lowSize: mat && mat.userData.lowMap ? hdImageSize(mat.userData.lowMap) : null,
+                    mapSize: mat && mat.map ? hdImageSize(mat.map) : null,
+                    hdReady: hdTextureCache.has(g),
+                    hdApplied: !!(mat && mat.userData && mat.userData.hdApplied)
+                };
+            });
+            const focusP = photos.find(function (p) { return p.mesh === STATE.focusTarget; });
+            const focusMat = focusP && focusP.mesh.userData && focusP.mesh.userData.photoMat;
+            return {
+                maxSide: XMAS_PHOTO_HD_MAX_SIDE,
+                cacheSize: hdTextureCache.size,
+                cacheMax: HD_CACHE_MAX,
+                loading: hdTextureLoading.size,
+                photos: listed,
+                focusIndex: STATE.photoIndex,
+                focusHd: !!(focusMat && focusMat.userData && focusMat.userData.hdApplied),
+                focusMapSize: focusMat && focusMat.map ? hdImageSize(focusMat.map) : null
+            };
+        };
+        function addPhotoParticle(src, aspect, hd) {
             const tex = new THREE.TextureLoader().load(src);
             tex.colorSpace = THREE.SRGBColorSpace;
             const baseH = 1.92;
@@ -2512,10 +2667,12 @@ h1 { word-break: break-word; }
                 transparent: true, alphaMap: CIRCLE_ALPHA_TEX, alphaTest: 0.5
             });
             photoMat.userData.circleOn = true;
+            photoMat.userData.lowMap = tex;
+            photoMat.userData.hdApplied = false;
             const photo = new THREE.Mesh(photoGeo, photoMat);
             photo.position.z = 0.03;
             const group = new THREE.Group();
-            group.userData.photo = { src: src, aspect: aspect };
+            group.userData.photo = { src: src, aspect: aspect, hd: hd || null };
             group.userData.photoMat = photoMat;
             group.userData.frame = frameGroup;
             group.add(frameGroup);
@@ -2579,7 +2736,17 @@ h1 { word-break: break-word; }
 
             setPhotoCircle(wantCircle) {
                 const mat = this.mesh.userData && this.mesh.userData.photoMat;
-                if (!mat || mat.userData.circleOn === wantCircle) return;
+                if (!mat) return;
+                if (!wantCircle) {
+                    ensureHdTexture(this.mesh);
+                    const cachedHd = hdTextureCache.get(this.mesh);
+                    if (cachedHd && mat.map !== cachedHd) {
+                        mat.map = cachedHd;
+                        mat.userData.hdApplied = true;
+                        mat.needsUpdate = true;
+                    }
+                } else restorePhotoLowTexture(this.mesh);
+                if (mat.userData.circleOn === wantCircle) return;
                 mat.userData.circleOn = wantCircle;
                 mat.alphaMap = wantCircle ? CIRCLE_ALPHA_TEX : null;
                 mat.alphaTest = wantCircle ? 0.5 : 0;
@@ -2678,6 +2845,12 @@ h1 { word-break: break-word; }
             STATE.focusTarget = null;
             STATE.photoIndex = -1;
             STATE.focusReturnShape = null;
+            if (prevMode === 'FOCUS') {
+                releaseHdTextures();
+                // 离开聚焦后重新在空闲时预热最多 3 张高清图，下次点开照片不必等待解码。
+                scheduleHdPhotoPrewarm(700);
+            }
+            photoGroups.forEach(restorePhotoLowTexture);
             STATE.mode = shape === 'cloud' ? 'SCATTER' : 'TREE';
             if (shape === 'cloud') STATE.hasExpandedOnce = true;
             // 形态切换的渐变约半秒；期间暂停手势推理，把主线程让给粒子/照片和渲染，快速连续切形态时不叠加卡顿。
@@ -2707,6 +2880,8 @@ h1 { word-break: break-word; }
             STATE.focusTarget = p.mesh;
             STATE.photoIndex = idx;
             PERF.pauseUntil = performance.now() + 480;
+            ensureHdTexture(p.mesh);
+            prewarmHdNeighbors(p.mesh);
             return true;
         }
 
@@ -2724,14 +2899,15 @@ h1 { word-break: break-word; }
                 resizeFireworks();
             });
 
+            const BLOCKED_TARGET_SELECTOR = 'button, a, input, select, textarea, label, #xmas-dock, #xmas-shapes, #xmas-menu, #u-menu-scrim, #xmas-modal, #xmas-friend-modal, #xmas-share-modal, #xmas-gesture-modal, #xmas-profile-error, #setup-screen, #xmas-toast, #xmas-envelope';
+            function isBlockedTarget(target) {
+                return !!(target && target.closest && target.closest(BLOCKED_TARGET_SELECTOR));
+            }
             const onClick = (event) => {
                 if (INTRO.running) { finishIntro(); return; }
                 if (!STATE.interactionEnabled) return;
                 if (event.button !== undefined && event.button !== 0) return;
-                const target = event.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-shapes, #xmas-menu, #u-menu-scrim, #xmas-modal, #xmas-friend-modal, #xmas-share-modal, #xmas-profile-error, #setup-screen, #xmas-toast, #xmas-envelope')) {
-                    return;
-                }
+                if (isBlockedTarget(event.target)) return;
 
                 mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
                 mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
@@ -2754,15 +2930,83 @@ h1 { word-break: break-word; }
                 }
                 if (STATE.mode === 'SCATTER') setShape('tree');
             };
+            // 手动旋转圣诞树：按住画面拖动旋转（水平），松手带惯性；没有拖动仍按点击处理。
+            const DRAG_THRESHOLD = 6;
+            const DRAG_SENSITIVITY = 0.0075;
+            function canRotateScene() {
+                return STATE.interactionEnabled && !INTRO.running && STATE.mode !== 'FOCUS';
+            }
+            function beginPress(x, y, target, touch) {
+                if (!STATE.interactionEnabled || INTRO.running || isBlockedTarget(target)) return false;
+                DRAG.active = true;
+                DRAG.moved = false;
+                DRAG.touch = touch;
+                DRAG.startX = x; DRAG.startY = y;
+                DRAG.lastX = x; DRAG.lastY = y;
+                DRAG.lastT = performance.now();
+                DRAG.velocityY = 0;
+                DRAG.target = target;
+                return true;
+            }
+            function movePress(x, y) {
+                if (!DRAG.active) return;
+                if (!DRAG.moved && Math.hypot(x - DRAG.startX, y - DRAG.startY) < DRAG_THRESHOLD) return;
+                DRAG.moved = true;
+                const now = performance.now();
+                const dx = x - DRAG.lastX;
+                const dt = Math.max(0.008, (now - DRAG.lastT) / 1000);
+                DRAG.lastX = x; DRAG.lastY = y; DRAG.lastT = now;
+                if (!dx || !canRotateScene()) return;
+                STATE.rotation.y += dx * DRAG_SENSITIVITY;
+                STATE.autoSpin = 0;
+                STATE.autoResumeAt = now + 1400;
+                const instant = (dx * DRAG_SENSITIVITY) / Math.max(0.016, dt);
+                DRAG.velocityY = Math.max(-6, Math.min(6, DRAG.velocityY * 0.55 + instant * 0.45));
+            }
             let lastTouchAt = 0;
+            function endPress(cancelled) {
+                if (!DRAG.active) return;
+                DRAG.active = false;
+                if (!DRAG.moved && !cancelled) {
+                    if (DRAG.touch) lastTouchAt = Date.now();
+                    onClick({ clientX: DRAG.startX, clientY: DRAG.startY, target: DRAG.target });
+                    return;
+                }
+                if (canRotateScene()) {
+                    const now = performance.now();
+                    // 松手前已经停顿就没有惯性，避免手指停下后树还在飘。
+                    if (now - DRAG.lastT > 90) DRAG.velocityY = 0;
+                    DRAG.velocityY = Math.max(-4.5, Math.min(4.5, DRAG.velocityY));
+                    STATE.autoResumeAt = now + 1400;
+                } else {
+                    DRAG.velocityY = 0;
+                }
+            }
             window.addEventListener('mousedown', (event) => {
                 if (Date.now() - lastTouchAt < 700) return;
-                onClick(event);
+                if (event.button !== 0) return;
+                if (INTRO.running) { onClick(event); return; }
+                if (!beginPress(event.clientX, event.clientY, event.target, false)) return;
+                if (event.cancelable) event.preventDefault();
             });
+            window.addEventListener('mousemove', (event) => {
+                if (!DRAG.active || DRAG.touch) return;
+                if (!(event.buttons & 1)) { endPress(true); return; }
+                movePress(event.clientX, event.clientY);
+            });
+            window.addEventListener('mouseup', (event) => {
+                if (!DRAG.active || DRAG.touch || event.button !== 0) return;
+                movePress(event.clientX, event.clientY);
+                endPress(false);
+            });
+            window.addEventListener('blur', () => { if (DRAG.active) { DRAG.active = false; DRAG.velocityY = 0; } });
             window.addEventListener('touchstart', (e) => {
                 if (!e.touches || !e.touches[0]) return;
-                // 双指/多指触摸只处理一次，避免第二根手指把刚进入的 FOCUS 又切回 SCATTER。
-                if (e.touches.length > 1) return;
+                // 第二根手指落下时取消当前拖动/点击，避免误触。
+                if (e.touches.length > 1) {
+                    if (DRAG.active) { DRAG.active = false; DRAG.moved = false; }
+                    return;
+                }
                 if (INTRO.running) {
                     lastTouchAt = Date.now();
                     if (e.cancelable) e.preventDefault();
@@ -2770,23 +3014,33 @@ h1 { word-break: break-word; }
                     return;
                 }
                 if (!STATE.interactionEnabled) return;
-                const target = e.target;
-                if (target && target.closest && target.closest('button, a, input, select, textarea, label, #xmas-dock, #xmas-shapes, #xmas-menu, #u-menu-scrim, #xmas-modal, #xmas-friend-modal, #xmas-share-modal, #xmas-profile-error, #setup-screen, #xmas-toast, #xmas-envelope')) {
-                    return;
-                }
+                if (!beginPress(e.touches[0].clientX, e.touches[0].clientY, e.target, true)) return;
                 lastTouchAt = Date.now();
                 if (e.cancelable) e.preventDefault();
-                onClick({
-                    clientX: e.touches[0].clientX,
-                    clientY: e.touches[0].clientY,
-                    target: target
-                });
             }, { passive: false });
+            window.addEventListener('touchmove', (e) => {
+                if (!DRAG.active || !DRAG.touch || !e.touches || !e.touches[0]) return;
+                if (e.cancelable) e.preventDefault();
+                movePress(e.touches[0].clientX, e.touches[0].clientY);
+            }, { passive: false });
+            window.addEventListener('touchend', (e) => {
+                if (!DRAG.active || !DRAG.touch) return;
+                const t = e.changedTouches && e.changedTouches[0];
+                if (t) movePress(t.clientX, t.clientY);
+                lastTouchAt = Date.now();
+                endPress(false);
+            }, { passive: true });
+            window.addEventListener('touchcancel', () => {
+                if (DRAG.active && DRAG.touch) { lastTouchAt = Date.now(); endPress(true); }
+            }, { passive: true });
         }
 
         // ---------- 手势诊断面板 ----------
         const DIAG = { hand: false, ext: 0, pinch: '—', gesture: '—', model: '加载中', err: '', frames: 0 };
         window.__xmasDiag = function () { return Object.assign({}, DIAG); };
+        window.__xmasGetRotation = function () {
+            return { x: STATE.rotation.x, y: STATE.rotation.y, autoSpin: STATE.autoSpin, autoResumeAt: STATE.autoResumeAt, dragging: DRAG.active, mode: STATE.mode, shape: STATE.shape };
+        };
         window.__diag = DIAG;
         let diagVisible = new URLSearchParams(location.search).has('diag');
         function updateDiag() {
@@ -3199,14 +3453,27 @@ h1 { word-break: break-word; }
                 snowSystem.geometry.attributes.position.needsUpdate = true;
             }
 
-            // 视角
-            if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
+            // 视角：手势跟随、手动拖动、惯性衰减与自动缓转
+            if (STATE.mode === 'SCATTER' && STATE.hand.detected && !DRAG.active) {
                 const tx = STATE.hand.y * Math.PI * 0.25;
                 const ty = STATE.hand.x * Math.PI * 0.9;
                 STATE.rotation.x += (tx - STATE.rotation.x) * 3 * dt;
                 STATE.rotation.y += (ty - STATE.rotation.y) * 3 * dt;
+            } else if (DRAG.active) {
+                // 拖动期间由 movePress 直接更新 rotation.y，暂停自动旋转。
+                STATE.autoSpin = 0;
+                STATE.rotation.x *= 0.95;
             } else {
-                STATE.rotation.y += (INTRO.running ? 0.12 : (STATE.mode === 'TREE' && STATE.shape === 'tree' ? 0.26 : 0.10)) * dt;
+                const nowMs = performance.now();
+                if (Math.abs(DRAG.velocityY) > 0.002) {
+                    STATE.rotation.y += DRAG.velocityY * dt;
+                    DRAG.velocityY *= Math.exp(-dt * 4.2);
+                    if (Math.abs(DRAG.velocityY) < 0.012) DRAG.velocityY = 0;
+                }
+                const targetSpin = nowMs >= STATE.autoResumeAt ? 1 : 0;
+                STATE.autoSpin += (targetSpin - STATE.autoSpin) * Math.min(1, dt * 2.2);
+                const autoSpeed = INTRO.running ? 0.12 : (STATE.mode === 'TREE' && STATE.shape === 'tree' ? 0.26 : 0.10);
+                STATE.rotation.y += autoSpeed * STATE.autoSpin * dt;
                 STATE.rotation.x *= 0.95;
             }
             mainGroup.rotation.x = STATE.rotation.x;

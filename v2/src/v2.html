@@ -16,9 +16,9 @@
   <button type="button" role="menuitem" data-xmas-action="edit-letter">编辑信件祝福语</button>
   <button type="button" role="menuitem" data-xmas-action="friend-export">制作朋友专属页</button>
   <button type="button" role="menuitem" data-xmas-action="share-generic">直接分享给朋友</button>
-  <button type="button" role="menuitem" data-xmas-action="music">选择背景音乐（自定义）</button>
-  <button type="button" role="menuitem" data-xmas-action="music-default">恢复默认双曲循环</button>
+  <button type="button" role="menuitem" data-xmas-action="music-toggle">背景音乐（已开启）</button>
   <button type="button" role="menuitem" data-xmas-action="clear-memory">清除本机保存的照片与信件</button>
+  <button type="button" role="menuitem" data-xmas-action="gesture-guide">手势说明</button>
   <button type="button" role="menuitem" data-xmas-action="camera">开启摄像头手势</button>
   <button type="button" role="menuitem" data-xmas-action="camera-preview">隐藏摄像头预览</button>
   <button type="button" role="menuitem" data-xmas-action="fullscreen">全屏显示</button>
@@ -86,6 +86,25 @@
   </div>
 </div>
 
+<div id="xmas-gesture-modal" hidden>
+  <div class="xmas-modal-card xmas-gesture-card" role="dialog" aria-modal="true" aria-labelledby="xmas-gesture-title">
+    <h2 id="xmas-gesture-title">手势指南</h2>
+    <p class="xmas-gesture-intro">开启摄像头后，把手放在画面里，保持 1–2 秒即可触发：</p>
+    <ul class="xmas-gesture-list">
+      <li><span class="xmas-gesture-name">张开手掌</span><span class="xmas-gesture-effect">散开成星光云（星光云状态下移动手掌可拖动星云）</span></li>
+      <li><span class="xmas-gesture-name">握拳 / 伸出 1 指</span><span class="xmas-gesture-effect">聚拢成圣诞树</span></li>
+      <li><span class="xmas-gesture-name">伸出 2 指</span><span class="xmas-gesture-effect">星光云</span></li>
+      <li><span class="xmas-gesture-name">伸出 3 指</span><span class="xmas-gesture-effect">圣诞花环</span></li>
+      <li><span class="xmas-gesture-name">伸出 4 指</span><span class="xmas-gesture-effect">爱心</span></li>
+      <li><span class="xmas-gesture-name">拇指与食指捏合</span><span class="xmas-gesture-effect">依次聚焦 / 查看下一张照片</span></li>
+    </ul>
+    <p class="xmas-gesture-tip">手势识别需要正对手部、光线充足；看照片时点空白处即可返回。在圣诞树上按住并拖动，可以手动旋转圣诞树。</p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-gesture-close" class="xmas-primary">知道了</button>
+    </div>
+  </div>
+</div>
+
 <div id="xmas-profile-error" hidden>
   <div class="xmas-profile-error-card" role="alertdialog" aria-modal="true" aria-labelledby="xmas-profile-error-title">
     <p class="xmas-profile-error-kicker">PRIVATE LETTER</p>
@@ -103,4 +122,3 @@
 <button type="button" id="xmas-restore" aria-label="显示界面">显示界面</button>
 <div id="xmas-toast" role="status" aria-live="polite"></div>
 <input type="file" id="live-photo-input" class="xmas-file-input" accept="image/*" multiple tabindex="-1" aria-hidden="true">
-<input type="file" id="live-music-input" class="xmas-file-input" accept="audio/*" tabindex="-1" aria-hidden="true">
