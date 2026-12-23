@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorkBuddy · 圣诞树 UI/UX 优化预览</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: #f2e4cc;
+      font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+      background: radial-gradient(90% 60% at 50% -10%, #2a1a0d 0%, #0b0704 55%, #050302 100%);
+    }
+    .wb-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 18px 26px 12px; border-bottom: 1px solid rgba(240, 194, 122, .14);
+      flex-wrap: wrap;
+    }
+    .wb-title { font: 500 19px/1.3 Georgia, 'Noto Serif SC', serif; color: #f8e4bf; letter-spacing: .04em; }
+    .wb-title small { display: block; margin-top: 4px; font: 400 12px/1.5 system-ui, sans-serif; color: #a8957a; letter-spacing: .02em; }
+    .wb-badge {
+      padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(240, 194, 122, .32);
+      background: rgba(240, 194, 122, .08); color: #e7c48b; font-size: 11.5px; letter-spacing: .05em;
+    }
+    .wb-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 26px; }
+    .wb-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .wb-tab, .wb-ctl, .wb-act {
+      appearance: none; border: 1px solid rgba(240, 194, 122, .22); border-radius: 999px;
+      background: rgba(255, 255, 255, .04); color: #cbb79a; cursor: pointer;
+      padding: 8px 14px; font-size: 12.5px; line-height: 1.2; transition: .18s ease;
+    }
+    .wb-tab:hover, .wb-ctl:hover, .wb-act:hover { border-color: rgba(240, 194, 122, .48); color: #f8e4bf; }
+    .wb-tab.active {
+      border-color: transparent; background: linear-gradient(135deg, #f7dca9, #e8b76d);
+      color: #2a1708; font-weight: 700;
+    }
+    .wb-spacer { flex: 1; }
+    .wb-group { display: flex; gap: 6px; align-items: center; }
+    .wb-group-label { font-size: 11px; color: #8f7d65; margin-right: 2px; }
+    .wb-act { border-color: rgba(240, 194, 122, .42); color: #f0d19c; background: rgba(240, 194, 122, .10); }
+    .wb-stage {
+      display: flex; gap: 34px; align-items: flex-start; justify-content: center;
+      padding: 10px 26px 26px; flex-wrap: wrap;
+    }
+    .wb-pane { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .wb-pane-label {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; color: #b9a488; letter-spacing: .04em;
+    }
+    .wb-pane-label b { color: #f4d8a8; font-weight: 600; }
+    .wb-dot { width: 7px; height: 7px; border-radius: 50%; background: #8a7a65; }
+    .wb-pane--after .wb-dot { background: #f0c27a; box-shadow: 0 0 10px rgba(240, 194, 122, .8); }
+    .wb-frame {
+      position: relative; border-radius: 30px; padding: 8px;
+      background: linear-gradient(160deg, #3a2a1a, #120c07 55%, #291c10);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, .7), 0 0 0 1px rgba(240, 194, 122, .18),
+                  inset 0 1px 0 rgba(255, 240, 210, .12);
+    }
+    .wb-frame iframe {
+      display: block; width: 390px; height: 844px; border: 0; border-radius: 23px; background: #070503;
+    }
+    .wb-frame--desktop { border-radius: 14px; padding: 6px; }
+    .wb-frame--desktop iframe { width: 793.6px; height: 558px; transform: scale(.62); transform-origin: 0 0; border-radius: 8px; }
+    .wb-frame--desktop .wb-viewport { width: 492px; height: 346px; overflow: hidden; }
+    .wb-frame--desktop.wb-frame--before { width: 504px; }
+    .wb-notes {
+      max-width: 980px; margin: 0 auto 40px; padding: 16px 22px; border-radius: 16px;
+      border: 1px solid rgba(240, 194, 122, .16); background: rgba(255, 255, 255, .025);
+      font-size: 12px; line-height: 1.85; color: #a8957a;
+    }
+    .wb-notes b { color: #e8cfa4; }
+    .wb-notes code { font-family: ui-monospace, Consolas, monospace; color: #f0c884; }
+    .only-after .wb-pane--before { display: none; }
+    .wb-pane--after .wb-frame { box-shadow: 0 26px 70px rgba(0, 0, 0, .7), 0 0 0 1px rgba(240, 194, 122, .42), 0 0 42px rgba(240, 180, 90, .12); }
+  </style>
+</head>
+<body>
+  <header class="wb-head">
+    <div class="wb-title">WorkBuddy · 圣诞树 UI/UX 体验优化预览
+      <small>黑金电影感保持一致 · 聚焦层级、可读性、触控与等待反馈 · 可直接点击右侧「优化后」画面体验交互</small>
+    </div>
+    <div class="wb-badge">仅预览 · 未改动 xmas-v2 · 未部署</div>
+  </header>
+
+  <div class="wb-bar">
+    <div class="wb-tabs" id="wb-tabs"></div>
+    <div class="wb-spacer"></div>
+    <div class="wb-group">
+      <span class="wb-group-label">视图</span>
+      <button class="wb-ctl active" data-view="split">并排对比</button>
+      <button class="wb-ctl" data-view="after">仅优化后</button>
+    </div>
+    <div class="wb-group">
+      <span class="wb-group-label">尺寸</span>
+      <button class="wb-ctl active" data-vp="mobile">手机 390×844</button>
+      <button class="wb-ctl" data-vp="desktop">桌面</button>
+    </div>
+    <div class="wb-group" id="wb-actions"></div>
+  </div>
+
+  <main class="wb-stage" id="wb-stage">
+    <section class="wb-pane wb-pane--before">
+      <div class="wb-pane-label"><i class="wb-dot"></i>优化前 · <b>基线截图</b></div>
+      <div class="wb-frame" id="before-frame"><iframe id="before-iframe" title="优化前"></iframe></div>
+    </section>
+    <section class="wb-pane wb-pane--after">
+      <div class="wb-pane-label"><i class="wb-dot"></i>优化后 · <b>ui-polish.css + ui-polish.js</b></div>
+      <div class="wb-frame" id="after-frame"><iframe id="after-iframe" title="优化后"></iframe></div>
+    </section>
+  </main>
+
+  <div class="wb-notes">
+    <b>审核提示：</b>「优化后」不是手绘效果图，而是真实加载基线 CSS（<code>page-core.css / envelope.css / v2.css</code>）+ 本次补丁
+    <code>ui-polish.css / ui-polish.js</code> 渲染出的组件；背景沿用对应基线的真实截图以便逐像素对照。
+    <b>可点击体验：</b>底部「散开/照片/更多」、菜单右上角 × 与分组、弹窗 × 与滚动底栏、设置页字数统计与图片状态。
+    <b>合并位置：</b>在 <code>xmas-v2/scripts/build.mjs</code> 中于 <code>&lt;style id="xmas-v2-style"&gt;</code> 之后注入
+    <code>ui-polish.css</code>，在 <code>&lt;script id="xmas-v2-script"&gt;</code> 之后注入 <code>ui-polish.js</code>；不触碰 3D 与主逻辑。
+  </div>
+
+  <script>
+  (function () {
+    var SCENES = [
+      ['envelope', '信封开场'], ['letter', '拆信阅读'], ['setup', '圣诞设置'],
+      ['tree', '3D 圣诞树'], ['menu', '更多菜单'], ['modal', '编辑信件弹窗'],
+      ['friend', '朋友专属页'], ['loader', '加载反馈'], ['focus', '照片聚焦'], ['toast', '提示与进度']
+    ];
+    var ACTIONS = {
+      loader: [['推进阶段 1', { type: 'u-loader-step', index: 0, state: 'done' }],
+               ['推进阶段 2', { type: 'u-loader-step', index: 1, state: 'done' }],
+               ['推进阶段 3', { type: 'u-loader-step', index: 2, state: 'done' }]],
+      toast: [['进度 35%', { type: 'u-progress', value: .35, message: '正在处理 1 / 3 张照片…' }],
+              ['进度 80%', { type: 'u-progress', value: .8, message: '正在处理 3 / 3 张照片…' }],
+              ['成功提示', { type: 'u-toast', message: '已挂上 3 张照片', opts: {} }],
+              ['错误提示', { type: 'u-toast', message: '这些图片无法读取，换几张试试', opts: { error: true } }]],
+      menu: [['切换菜单', { type: 'u-menu-toggle' }]],
+      tree: [['进度提示', { type: 'u-progress', value: .6, message: '正在处理 3 张照片…' }],
+             ['成功提示', { type: 'u-toast', message: '已挂上 3 张照片', opts: {} }]]
+    };
+    var scene = 'tree', view = 'split', vp = 'mobile';
+    var tabs = document.getElementById('wb-tabs');
+    var actions = document.getElementById('wb-actions');
+    var before = document.getElementById('before-iframe');
+    var after = document.getElementById('after-iframe');
+
+    SCENES.forEach(function (s) {
+      var b = document.createElement('button');
+      b.className = 'wb-tab' + (s[0] === scene ? ' active' : '');
+      b.textContent = s[1];
+      b.dataset.scene = s[0];
+      b.addEventListener('click', function () {
+        scene = s[0];
+        Array.prototype.forEach.call(tabs.children, function (x) { x.classList.toggle('active', x.dataset.scene === scene); });
+        render();
+      });
+      tabs.appendChild(b);
+    });
+    document.querySelectorAll('[data-view]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        view = b.dataset.view;
+        document.querySelectorAll('[data-view]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        document.body.classList.toggle('only-after', view === 'after');
+      });
+    });
+    document.querySelectorAll('[data-vp]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        vp = b.dataset.vp;
+        document.querySelectorAll('[data-vp]').forEach(function (x) { x.classList.toggle('active', x === b); });
+        render();
+      });
+    });
+
+    function src(polish) {
+      return './scene.html?scene=' + encodeURIComponent(scene) + '&polish=' + (polish ? '1' : '0') + '&viewport=' + vp;
+    }
+    function render() {
+      before.src = src(false);
+      after.src = src(true);
+      var desktop = vp === 'desktop';
+      ['before-frame', 'after-frame'].forEach(function (id) {
+        var f = document.getElementById(id);
+        f.classList.toggle('wb-frame--desktop', desktop);
+        f.classList.toggle('wb-frame--before', desktop && id === 'before-frame');
+        var inner = f.querySelector('.wb-viewport');
+        if (desktop && !inner) {
+          inner = document.createElement('div');
+          inner.className = 'wb-viewport';
+          while (f.firstChild) inner.appendChild(f.firstChild);
+          f.appendChild(inner);
+        } else if (!desktop && inner) {
+          while (inner.firstChild) f.appendChild(inner.firstChild);
+          inner.remove();
+        }
+      });
+      actions.textContent = '';
+      (ACTIONS[scene] || []).forEach(function (a) {
+        var b = document.createElement('button');
+        b.className = 'wb-act';
+        b.textContent = a[0];
+        b.addEventListener('click', function () {
+          after.contentWindow.postMessage(a[1], '*');
+        });
+        actions.appendChild(b);
+      });
+    }
+    render();
+  })();
+  </script>
+</body>
+</html>

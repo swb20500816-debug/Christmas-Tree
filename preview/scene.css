@@ -1,0 +1,58 @@
+/* 仅用于预览场景的布局与遮罩（不会随 ui-polish.css / ui-polish.js 合并到线上） */
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #070503; }
+body { font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif; }
+#fade-in { display: none !important; }
+.screen { position: relative; width: 100vw; height: 100vh; overflow: hidden; isolation: isolate; }
+.backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; z-index: 0; }
+.backdrop--ambient { filter: blur(30px) brightness(.36) saturate(.9); transform: scale(1.2); }
+.mask { position: absolute; z-index: 1; pointer-events: none; }
+.mask-dock {
+  left: 0; right: 0; bottom: 0; height: 112px;
+  background: linear-gradient(180deg, rgba(9, 6, 3, 0) 0%, rgba(9, 6, 3, .68) 38%, rgba(9, 6, 3, .96) 100%);
+}
+.mask-scrim {
+  inset: 0; background: rgba(3, 2, 1, .74);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.mask-envelope {
+  left: 0; right: 0; top: 60%; bottom: 0;
+  background: linear-gradient(180deg, rgba(9, 6, 5, 0) 0%, rgba(9, 6, 5, .96) 9%, #090605 18%, #090605 100%);
+}
+.mask-focus {
+  left: 0; right: 0; top: 690px; height: 108px;
+  background: linear-gradient(180deg, rgba(9, 6, 3, 0) 0%, rgba(9, 6, 3, .90) 24%, rgba(9, 6, 3, .90) 78%, rgba(9, 6, 3, 0) 100%);
+}
+.preview-ui { position: absolute; inset: 0; z-index: 10; }
+/* 预览截图确定性：关闭进场动画（真实页面仍保留 ui-polish.css 中的动效） */
+.xmas-modal-card, .setup-container, #xmas-menu, .xmas-profile-error-card { animation: none !important; }
+#u-menu-scrim { display: none !important; }
+/* 信封场景：复用真实 .xmas-envelope 子元素样式，关闭背景与星空避免盖住截图 */
+.scene-envelope .xmas-envelope { background: transparent; }
+.scene-envelope .xmas-envelope::before,
+.scene-envelope .xmas-envelope::after { display: none; }
+.scene-envelope .xmas-envelope__stage { display: block; padding: 0; }
+.scene-envelope .xmas-envelope__hint {
+  position: absolute; top: 63.4%; left: 0; right: 0; margin: 0;
+  animation: none; font-size: 13.5px;
+}
+.scene-envelope .xmas-envelope__skip { position: absolute; top: 69.2%; left: 50%; transform: translateX(-50%); margin: 0; }
+.u-seal-halo {
+  position: absolute; z-index: 12; left: 50%; top: 47.2%;
+  width: 56px; height: 56px; transform: translate(-50%, -50%);
+  border-radius: 50%; border: 1px solid rgba(246, 217, 164, .55);
+  animation: uSealPulse 2.8s ease-out infinite; pointer-events: none;
+}
+/* 读信场景：让信纸居中显示 */
+.scene-letter .xmas-envelope { background: transparent; }
+.scene-letter .xmas-envelope::before,
+.scene-letter .xmas-envelope::after { display: none; }
+.scene-letter .xmas-envelope__reading { padding: 16px; }
+/* 场景内交互演示的小提示条 */
+.u-demo-cue {
+  position: fixed; left: 50%; top: 14px; transform: translateX(-50%);
+  z-index: 999; padding: 6px 12px; border-radius: 999px;
+  border: 1px solid rgba(240, 194, 122, .26); background: rgba(14, 9, 5, .78);
+  color: #d9c3a0; font-size: 11px; letter-spacing: .04em; white-space: nowrap;
+  pointer-events: none; opacity: .92;
+}
+@media (max-width: 500px) { .u-demo-cue { display: none; } }

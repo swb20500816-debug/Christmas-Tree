@@ -1,0 +1,200 @@
+/* ==========================================================================
+   WorkBuddy UI/UX 体验优化增强脚本（ui-polish.js）
+   依赖：ui-polish.css；在 v2.js 之后注入 </body> 前。
+   纯增量：只新增元素/包装提示 API、监听现成事件，不替换任何带监听器的原按钮，
+           不改动 3D 场景、核心流程、文案语义与许可声明。
+   ========================================================================== */
+(function () {
+  'use strict';
+  var doc = document;
+  var root = doc.documentElement;
+  var created = [];
+
+  function el(tag, cls, text) {
+    var node = doc.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function append(parent, node) {
+    if (!parent || !node) return null;
+    parent.appendChild(node);
+    created.push(node);
+    return node;
+  }
+
+  /* ---------- 1. 更多菜单：标题栏 / 分组 / 关闭 / 遮罩 ---------- */
+  var moreBtn = doc.getElementById('xmas-more');
+  var menu = doc.getElementById('xmas-menu');
+  if (menu) {
+    var firstBtn = menu.querySelector('button, a');
+    if (firstBtn && !menu.querySelector('.u-menu-head')) {
+      var head = el('div', 'u-menu-head');
+      head.appendChild(el('span', 'u-menu-head-title', 'MORE'));
+      var close = el('button', 'u-menu-close', '×');
+      close.type = 'button';
+      close.setAttribute('aria-label', '关闭菜单');
+      close.addEventListener('click', function () {
+        menu.hidden = true;
+        if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      });
+      head.appendChild(close);
+      menu.insertBefore(head, firstBtn);
+      created.push(head);
+
+      function insertBeforeAction(action, node) {
+        var target = menu.querySelector('[data-xmas-action="' + action + '"]');
+        if (target && !target.previousElementSibling.classList.contains('u-menu-label') &&
+            !target.previousElementSibling.classList.contains('u-menu-sep')) {
+          menu.insertBefore(node, target);
+          created.push(node);
+        }
+      }
+      insertBeforeAction('edit-letter', el('div', 'u-menu-label u-menu-label--content', '内容与分享'));
+      insertBeforeAction('music', el('div', 'u-menu-sep'));
+      insertBeforeAction('music', el('div', 'u-menu-label', '背景音乐'));
+      insertBeforeAction('camera', el('div', 'u-menu-sep'));
+      insertBeforeAction('camera', el('div', 'u-menu-label', '手势与显示'));
+      if (root.classList.contains('xmas-fixed-profile')) {
+        var cl = menu.querySelector('.u-menu-label--content');
+        if (cl) cl.remove();
+      }
+    }
+    var scrim = append(doc.body, el('div', '', ''));
+    scrim.id = 'u-menu-scrim';
+    scrim.setAttribute('aria-hidden', 'true');
+    scrim.addEventListener('click', function () {
+      menu.hidden = true;
+      if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+    });
+    function syncMenuScrim() {
+      scrim.classList.toggle('show', !menu.hidden && root.classList.contains('xmas-started'));
+    }
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(syncMenuScrim).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+      new MutationObserver(syncMenuScrim).observe(root, { attributes: true, attributeFilter: ['class'] });
+    }
+    syncMenuScrim();
+  }
+
+  /* ---------- 2. 弹窗：右上角关闭按钮 ---------- */
+  [['xmas-modal', 'xmas-modal-title'], ['xmas-friend-modal', 'xmas-friend-title']].forEach(function (pair) {
+    var overlay = doc.getElementById(pair[0]);
+    if (!overlay) return;
+    var card = overlay.querySelector('.xmas-modal-card');
+    if (!card || card.querySelector('.u-modal-close')) return;
+    var x = el('button', 'u-modal-close', '×');
+    x.type = 'button';
+    x.setAttribute('aria-label', '关闭弹窗');
+    x.addEventListener('click', function () { overlay.hidden = true; });
+    card.insertBefore(x, card.firstChild);
+    created.push(x);
+  });
+
+  /* ---------- 3. 设置页：字数统计 / 音乐卡片化 ---------- */
+  var letterInput = doc.getElementById('letter-input');
+  if (letterInput) {
+    var meta = el('div', 'u-field-meta');
+    letterInput.insertAdjacentElement('afterend', meta);
+    created.push(meta);
+    function syncLetterCount() {
+      var n = (letterInput.value || '').trim().length;
+      meta.textContent = n + ' / 800 字';
+      meta.classList.toggle('is-full', n >= 800);
+    }
+    letterInput.addEventListener('input', syncLetterCount);
+    syncLetterCount();
+  }
+  var musicNote = doc.querySelector('#setup-screen .setup-music-note');
+  if (musicNote && !musicNote.querySelector('.u-track')) {
+    musicNote.textContent = '';
+    musicNote.appendChild(el('div', 'u-track', '《Last Christmas》'));
+    musicNote.appendChild(el('div', 'u-track', '《All I Want for Christmas Is You》'));
+    musicNote.appendChild(el('div', 'u-music-hint', '进入后自动循环播放，可在圣诞树界面「更多」中更换自定义音频。'));
+  }
+
+  /* ---------- 4. 加载页：阶段进度 ---------- */
+  var loader = doc.getElementById('system-loader');
+  if (loader && !loader.querySelector('.u-loader-steps')) {
+    var steps = append(loader, el('div', 'u-loader-steps'));
+    ['点亮星光与灯串', '准备信件与照片', '开启圣诞乐章'].forEach(function (label, i) {
+      var step = el('div', 'u-loader-step' + (i === 0 ? ' active' : ''), label);
+      steps.appendChild(step);
+    });
+  }
+  window.XmasLoaderStep = function (index, state) {
+    var nodes = loader && loader.querySelectorAll('.u-loader-step');
+    if (!nodes || !nodes[index]) return;
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove('active', 'done');
+      if (i < index) nodes[i].classList.add('done');
+    }
+    nodes[index].classList.add(state || 'active');
+    if (state === 'done') for (var j = 0; j <= index; j++) nodes[j].classList.add('done');
+  };
+  window.addEventListener('xmas:intro-done', function () { window.XmasLoaderStep(2, 'done'); });
+
+  /* ---------- 5. 轻提示：兼容包装 + 进度反馈 ---------- */
+  var toastEl = doc.getElementById('xmas-toast');
+  var baseToast = window.XmasToast;
+  var toastTimer = 0;
+  window.XmasToast = function (message, opts) {
+    opts = opts || {};
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.remove('u-toast-progress', 'u-toast-error');
+    toastEl.style.removeProperty('--u-progress');
+    if (opts.progress != null) {
+      toastEl.classList.add('u-toast-progress');
+      toastEl.style.setProperty('--u-progress', Math.max(0, Math.min(1, opts.progress)));
+    }
+    if (opts.error) toastEl.classList.add('u-toast-error');
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, opts.duration || 2800);
+    if (typeof opts.busy === 'boolean') root.classList.toggle('u-photo-busy', opts.busy);
+    else if (/正在处理|正在请求|正在打开/.test(message)) root.classList.add('u-photo-busy');
+    else root.classList.remove('u-photo-busy');
+    return toastEl;
+  };
+  window.XmasProgress = function (progress, message) {
+    return window.XmasToast(message || '正在处理照片…', { progress: progress, duration: 4000, busy: true });
+  };
+
+  /* ---------- 6. 照片聚焦 HUD ---------- */
+  var hud = append(doc.body, el('div', '', ''));
+  hud.id = 'u-focus-hud';
+  hud.setAttribute('aria-live', 'polite');
+  var hudIndex = el('span', 'u-focus-index', '照片聚焦');
+  var hudTip = el('span', 'u-focus-tip', '轻触空白处返回 · 点击其他照片切换');
+  hud.appendChild(hudIndex);
+  hud.appendChild(hudTip);
+  window.XmasFocusHud = function (index, total, visible) {
+    hudIndex.textContent = (index && total) ? ('第 ' + index + ' / ' + total + ' 张') : '照片聚焦';
+    hud.classList.toggle('show', visible !== false);
+  };
+  window.addEventListener('xmas:mode', function (e) {
+    var isFocus = e && e.detail === 'FOCUS';
+    var total = window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0;
+    window.XmasFocusHud(isFocus ? 1 : 0, total, isFocus);
+  });
+
+  /* ---------- 7. 照片数量角标 ---------- */
+  var photoBtn = doc.getElementById('xmas-photo');
+  function syncPhotoBadge() {
+    if (!photoBtn) return;
+    var count = 0;
+    try { if (window.__xmasPhotoCount) count = window.__xmasPhotoCount(); } catch (e) {}
+    if (!count) {
+      var setupBtn = doc.getElementById('photo-btn');
+      var m = setupBtn && /已选\s*(\d+)/.exec(setupBtn.textContent || '');
+      if (m) count = parseInt(m[1], 10) || 0;
+    }
+    photoBtn.setAttribute('data-photo-count', String(count));
+  }
+  if (photoBtn) {
+    syncPhotoBadge();
+    setInterval(syncPhotoBadge, 1200);
+    window.addEventListener('xmas:mode', syncPhotoBadge);
+  }
+})();
