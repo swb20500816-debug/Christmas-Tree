@@ -583,6 +583,13 @@
     var ready = window.__xmasCamReady ? window.__xmasCamReady() : false;
     cameraAction.textContent = ready ? '关闭摄像头手势' : '开启摄像头手势';
   }
+  function disableCameraFromUi() {
+    if (typeof window.__xmasDisableCamera !== 'function') { toast('当前环境无法关闭摄像头'); return; }
+    window.__xmasDisableCamera();
+    syncCameraMenuItem();
+    syncCameraPreviewText();
+    toast('摄像头手势已关闭，视频轨道已释放');
+  }
   function syncMusicMenuText() {
     var musicAction = menu && menu.querySelector('[data-xmas-action="music-toggle"]');
     if (!musicAction) return;
@@ -591,15 +598,12 @@
   }
   function enableCameraFromMenu() {
     if (window.__xmasCamReady && window.__xmasCamReady()) {
-      if (typeof window.__xmasDisableCamera !== 'function') { toast('当前环境无法关闭摄像头'); return; }
-      window.__xmasDisableCamera();
-      syncCameraMenuItem();
-      syncCameraPreviewText();
-      toast('摄像头手势已关闭，视频轨道已释放');
+      disableCameraFromUi();
       return;
     }
     if (!window.__xmasEnableCamera) { toast('当前环境不支持摄像头'); return; }
-    toast('正在请求摄像头权限…');
+    var notify = window.XmasToast || toast;
+    notify('正在请求摄像头权限…', { progress: 0.04, busy: false, duration: 20000 });
     window.__xmasEnableCamera().then(function (ready) {
       if (ready === false) return;
       docEl.classList.remove('xmas-cam-hidden');
@@ -607,7 +611,7 @@
       if (wrap) wrap.style.opacity = '0.65';
       syncCameraMenuItem();
       syncCameraPreviewText();
-      toast('手势已开启，可查看手势说明');
+      notify('手势已开启，可查看手势说明');
       if (!gestureGuideAutoShown) {
         gestureGuideAutoShown = true;
         openGestureGuide();
@@ -615,7 +619,7 @@
     }).catch(function (err) {
       syncCameraMenuItem();
       syncCameraPreviewText();
-      if (!(err && err.name === 'AbortError')) toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
+      if (!(err && err.name === 'AbortError')) notify('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'), { error: true, busy: false, duration: 4200 });
     });
   }
   window.addEventListener('xmas:camera-state', function () {

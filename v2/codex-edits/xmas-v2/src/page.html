@@ -1372,6 +1372,17 @@ h1 { word-break: break-word; }
         window.finishSetupAndReveal = finishSetupAndReveal;
 
         // --- OPTIONAL CAMERA（不再强制授权；用户主动开启才请求） ---
+        function reportCameraLoad(message, ratio) {
+            // 首次开启需要按需下载 WASM 与手势模型；把真实阶段显示出来，避免像卡住。
+            try {
+                if (typeof window.XmasToast === 'function') {
+                    window.XmasToast(message, { progress: Math.max(0, Math.min(0.99, ratio)), busy: false, duration: 20000 });
+                }
+            } catch (e) {}
+            const btn = document.getElementById('setup-camera-btn');
+            if (btn && btn.disabled) btn.innerText = message;
+        }
+        window.__xmasCameraProgress = reportCameraLoad;
         async function enableCamera() {
             if (isCameraReady) return true;
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1394,6 +1405,7 @@ h1 { word-break: break-word; }
                 const aborted = new Error('摄像头已关闭'); aborted.name = 'AbortError'; throw aborted;
             }
             globalStream = stream;
+            reportCameraLoad('摄像头已授权，正在加载手势引擎…', 0.12);
             // 手势库/模型真正就绪后才算“已开启”；失败时释放摄像头并回滚状态，
             // 避免菜单显示“已开启”但实际没有任何识别。
             let ready = false;
@@ -1420,6 +1432,7 @@ h1 { word-break: break-word; }
             }
             isCameraReady = true;
             cameraPausedForVisibility = false;
+            reportCameraLoad('手势已就绪，正在显示摄像头预览…', 0.98);
             const wrap = document.getElementById('webcam-wrapper');
             if (wrap) wrap.style.opacity = started ? '0.65' : '0';
             try { window.dispatchEvent(new CustomEvent('xmas:camera-state', { detail: { ready: true } })); } catch (e) {}
@@ -3514,69 +3527,139 @@ h1 { word-break: break-word; }
             if (e.key && e.key.toLowerCase() === 'd') { diagVisible = !diagVisible; updateDiag(); }
         });
 
-        window.initMediaPipeModule = async function (existingStream) {
-            // 手势库按需加载：万一它加载失败，圣诞树照常渲染，只是没有手势
-            let FilesetResolver, HandLandmarker;
-            try {
-                const MP = await import('./vendor/mediapipe/vision_bundle.mjs');
-                FilesetResolver = MP.FilesetResolver;
-                HandLandmarker = MP.HandLandmarker;
-            } catch (e) {
-                DIAG.model = '手势库加载失败（不影响观赏）';
-                DIAG.err = String(e && e.message ? e.message : e);
-                updateDiag();
-                return false;
+        let visionModulePromise = null;
+        let handLandmarkerPromise = null;
+        let handLandmarkerLabel = '';
+        let gestureModelGeneration = 0;
+        let gestureWarmupStarted = false;
+        let cameraLoadingVisible = false;
+        function reportModelProgress(ratio, message) {
+            if (!cameraLoadingVisible) return;
+            try { if (typeof window.__xmasCameraProgress === 'function') window.__xmasCameraProgress(message, ratio); } catch (e) {}
+        }
+        function loadVisionModule() {
+            if (!visionModulePromise) {
+                visionModulePromise = import('./vendor/mediapipe/vision_bundle.mjs').catch(function (error) {
+                    visionModulePromise = null;
+                    throw error;
+                });
             }
-            video = document.getElementById('webcam');
-            webcamCanvas = document.getElementById('webcam-preview');
-            webcamCtx = webcamCanvas.getContext('2d');
-            webcamCanvas.width = 160; webcamCanvas.height = 120;
-            webcamWrapEl = document.getElementById('webcam-wrapper');
-
-            video.playsInline = true;
-            video.setAttribute('playsinline', '');
-            video.muted = true;
-            video.srcObject = existingStream;
-            video.play().catch(function () {});
-            // 用属性赋值而非重复 addEventListener：摄像头关闭后可再次开启而不累积监听器。
-            video.onloadedmetadata = syncWebcamPreviewLayout;
-            video.onresize = syncWebcamPreviewLayout;
-            video.onloadeddata = startPredict;
-            video.onplaying = startPredict;
-            syncWebcamPreviewLayout();
-            if (video.readyState >= 2) startPredict();
-
-            try {
-                DIAG.model = '加载中…'; updateDiag();
-                const vision = await FilesetResolver.forVisionTasks("./vendor/mediapipe/wasm");
-                const makeOpts = function (delegate) {
-                    return {
-                        baseOptions: { modelAssetPath: './vendor/hand_landmarker.task', delegate: delegate },
-                        runningMode: "VIDEO", numHands: 1,
-                        minHandDetectionConfidence: 0.45,
-                        minHandPresenceConfidence: 0.45,
-                        minTrackingConfidence: 0.45
+            return visionModulePromise;
+        }
+        // 模型准备与摄像头轨道解耦：页面交互后可空闲预热，真正点“开启手势”时直接复用。
+        async function ensureHandLandmarker() {
+            if (handLandmarker) {
+                if (handLandmarkerLabel) { DIAG.model = handLandmarkerLabel; DIAG.err = ''; updateDiag(); }
+                return true;
+            }
+            const generation = gestureModelGeneration;
+            if (!handLandmarkerPromise) {
+                handLandmarkerPromise = (async function () {
+                    const MP = await loadVisionModule();
+                    reportModelProgress(0.3, '手势引擎已加载，正在准备运行环境…');
+                    const vision = await MP.FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+                    reportModelProgress(0.56, '正在下载并初始化识别模型…');
+                    const makeOpts = function (delegate) {
+                        return {
+                            baseOptions: { modelAssetPath: './vendor/hand_landmarker.task', delegate: delegate },
+                            runningMode: 'VIDEO', numHands: 1,
+                            minHandDetectionConfidence: 0.45,
+                            minHandPresenceConfidence: 0.45,
+                            minTrackingConfidence: 0.45
+                        };
                     };
-                };
-                try {
-                    handLandmarker = await HandLandmarker.createFromOptions(vision, makeOpts("GPU"));
-                    DIAG.model = 'GPU 就绪';
-                } catch (gpuErr) {
-                    console.warn("GPU delegate failed, retry with CPU:", gpuErr);
-                    handLandmarker = await HandLandmarker.createFromOptions(vision, makeOpts("CPU"));
-                    DIAG.model = 'CPU 就绪（GPU 不可用）';
+                    let model, label;
+                    try {
+                        model = await MP.HandLandmarker.createFromOptions(vision, makeOpts('GPU'));
+                        label = 'GPU 就绪';
+                    } catch (gpuErr) {
+                        console.warn('GPU delegate failed, retry with CPU:', gpuErr);
+                        reportModelProgress(0.76, 'GPU 模式不可用，正在切换 CPU 模式…');
+                        model = await MP.HandLandmarker.createFromOptions(vision, makeOpts('CPU'));
+                        label = 'CPU 就绪（GPU 不可用）';
+                    }
+                    return { model: model, label: label };
+                })();
+            }
+            const pending = handLandmarkerPromise;
+            try {
+                const result = await pending;
+                if (generation !== gestureModelGeneration) {
+                    try { if (result.model && result.model.close) result.model.close(); } catch (e) {}
+                    return false;
                 }
+                handLandmarker = result.model;
+                handLandmarkerLabel = result.label;
+                DIAG.model = handLandmarkerLabel;
+                DIAG.err = '';
                 updateDiag();
+                reportModelProgress(0.94, '手势模型已就绪，正在启动识别…');
                 return true;
             } catch (initErr) {
-                DIAG.model = '加载失败';
-                DIAG.err = String((initErr && initErr.message) ? initErr.message : initErr);
-                console.error("MediaPipe init failed:", initErr);
-                updateDiag();
+                if (handLandmarkerPromise === pending) handLandmarkerPromise = null;
+                if (generation === gestureModelGeneration) {
+                    DIAG.model = '加载失败';
+                    DIAG.err = String((initErr && initErr.message) ? initErr.message : initErr);
+                    console.error('MediaPipe init failed:', initErr);
+                    updateDiag();
+                }
                 return false;
             }
-        };
+        }
+        window.initMediaPipeModule = async function (existingStream) {
+            // 手势库与模型按需加载；失败时圣诞树照常渲染，只是没有手势。
+            cameraLoadingVisible = true;
+            try {
+                reportModelProgress(0.18, '正在加载手势引擎…');
+                video = document.getElementById('webcam');
+                webcamCanvas = document.getElementById('webcam-preview');
+                webcamCtx = webcamCanvas.getContext('2d');
+                webcamCanvas.width = 160; webcamCanvas.height = 120;
+                webcamWrapEl = document.getElementById('webcam-wrapper');
 
+                video.playsInline = true;
+                video.setAttribute('playsinline', '');
+                video.muted = true;
+                video.srcObject = existingStream;
+                video.play().catch(function () {});
+                // 用属性赋值而非重复 addEventListener：摄像头关闭后可再次开启而不累积监听器。
+                video.onloadedmetadata = syncWebcamPreviewLayout;
+                video.onresize = syncWebcamPreviewLayout;
+                video.onloadeddata = startPredict;
+                video.onplaying = startPredict;
+                syncWebcamPreviewLayout();
+                if (video.readyState >= 2) startPredict();
+
+                DIAG.model = '加载中…'; DIAG.err = ''; updateDiag();
+                return await ensureHandLandmarker();
+            } finally {
+                cameraLoadingVisible = false;
+            }
+        };
+        window.__xmasGestureModelState = function () {
+            return { ready: !!handLandmarker, loading: !!handLandmarkerPromise && !handLandmarker, warmupStarted: gestureWarmupStarted, model: DIAG.model };
+        };
+        function shouldDeferGestureWarmup() {
+            try {
+                const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (!connection) return false;
+                return !!connection.saveData || /^(slow-2g|2g|3g)$/i.test(String(connection.effectiveType || ''));
+            } catch (e) { return false; }
+        }
+        function scheduleGestureWarmup() {
+            if (gestureWarmupStarted || (window.__xmasCamReady && window.__xmasCamReady())) return;
+            if (shouldDeferGestureWarmup()) return;
+            gestureWarmupStarted = true;
+            const run = function () {
+                if (document.hidden) { gestureWarmupStarted = false; return; }
+                if (window.__xmasCamReady && window.__xmasCamReady()) return;
+                ensureHandLandmarker().catch(function () {});
+            };
+            if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2600 });
+            else setTimeout(run, 1400);
+        }
+        // 用户点开信封/开始按钮后，利用阅读与设置的碎片时间在后台准备约 16MB 的模型资源。
+        window.addEventListener('pointerdown', scheduleGestureWarmup, { capture: true, passive: true });
         let lastVideoTime = -1;
         let lastDetectAt = 0;
         let lastDetectTs = 0;
@@ -3642,6 +3725,8 @@ h1 { word-break: break-word; }
         window.__xmasDetachCamera = function () {
             predictGeneration++;
             predictRunning = false;
+            gestureModelGeneration++;
+            handLandmarkerPromise = null;
             resetGestureTracking();
             lastVideoTime = -1;
             lastDetectAt = 0;
@@ -3649,6 +3734,7 @@ h1 { word-break: break-word; }
             if (handLandmarker) {
                 const model = handLandmarker;
                 handLandmarker = null;
+                handLandmarkerLabel = '';
                 try { const closing = model.close && model.close(); if (closing && closing.catch) closing.catch(function () {}); } catch (e) {}
             }
             if (video) {

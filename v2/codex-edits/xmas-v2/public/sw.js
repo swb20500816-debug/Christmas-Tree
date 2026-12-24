@@ -1,6 +1,6 @@
-const VERSION = "d6dafdace2";
+const VERSION = "13cf2beaaa";
 const CACHE = 'xmas-v2-' + VERSION;
-const PRECACHE = ["./index.html","./app.3399497c87.js","./vendor/fonts/cinzel.woff2"];
+const PRECACHE = ["./index.html","./app.befdf138e5.js","./vendor/fonts/cinzel.woff2"];
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => {}));

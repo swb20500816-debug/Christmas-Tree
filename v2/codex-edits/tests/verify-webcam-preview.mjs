@@ -190,8 +190,8 @@ async function runRuntimeChecks(cdp) {
     const out = {};
     const cameraButton = () => document.querySelector('#xmas-menu [data-xmas-action="camera"]');
 
-    // Camera off/on lifecycle through the real menu action.
-    out.cameraBefore = { ready: window.__xmasCamReady(), state: window.__xmasCameraState(), menuText: cameraButton().textContent };
+    // Camera off/on lifecycle through the existing More menu action.
+    out.cameraBefore = { ready: window.__xmasCamReady(), state: window.__xmasCameraState(), menuText: cameraButton().textContent, modelState: window.__xmasGestureModelState() };
     cameraButton().click();
     await wait(380);
     const video = document.getElementById('webcam');
@@ -200,12 +200,16 @@ async function runRuntimeChecks(cdp) {
       videoSrcNull: video.srcObject === null, wrapperOpacity: getComputedStyle(document.getElementById('webcam-wrapper')).opacity,
       menuText: cameraButton().textContent,
     };
+    const progressEvents = [];
+    const nativeProgress = window.__xmasCameraProgress;
+    window.__xmasCameraProgress = function (message, ratio) { progressEvents.push({ message: message, ratio: ratio }); return nativeProgress.call(window, message, ratio); };
     cameraButton().click();
     await until(() => window.__xmasCamReady(), 220, 100);
     await wait(250);
     const closeGuide = document.getElementById('xmas-gesture-close');
     if (closeGuide) closeGuide.click();
-    out.cameraReopened = { ready: window.__xmasCamReady(), state: window.__xmasCameraState(), model: window.__xmasDiag().model, menuText: cameraButton().textContent };
+    window.__xmasCameraProgress = nativeProgress;
+    out.cameraReopened = { ready: window.__xmasCamReady(), state: window.__xmasCameraState(), model: window.__xmasDiag().model, menuText: cameraButton().textContent, progressEvents: progressEvents };
 
     // New photo pipeline: File -> ImageBitmap/OffscreenCanvas -> JPEG Blobs + runtime object URLs.
     const sourceCanvas = document.createElement('canvas');
@@ -424,6 +428,20 @@ async function inspectCase({ name, width, height, runtime = false, envelope = fa
       return { url: location.href, ready: document.readyState, enable: typeof window.__xmasEnableCamera, init: typeof window.initMediaPipeModule };
     })()`);
     if (booted !== true) throw new Error('Page did not boot: ' + JSON.stringify(booted));
+    let warmup = null;
+    if (runtime) {
+      warmup = await cdp.value(`(async () => {
+        const startedAt = performance.now();
+        window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+        for (let i = 0; i < 320; i++) {
+          const state = window.__xmasGestureModelState();
+          if (state.ready) return Object.assign({ elapsedMs: Math.round(performance.now() - startedAt) }, state);
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return Object.assign({ elapsedMs: Math.round(performance.now() - startedAt) }, window.__xmasGestureModelState());
+      })()`);
+      if (!warmup.ready) throw new Error('Gesture warmup did not finish: ' + JSON.stringify(warmup));
+    }
     const camera = await cdp.value(`(async () => {
       try {
         await window.__xmasEnableCamera();
@@ -466,7 +484,7 @@ async function inspectCase({ name, width, height, runtime = false, envelope = fa
       aspectErrorPercent: +(Math.abs(metrics.canvasAspect / metrics.sourceAspect - 1) * 100).toFixed(2),
       previewDrawn: metrics.previewDrawn, model: metrics.diag.model, screenshot: screenshotPath,
     };
-    if (runtime) result.runtime = await runRuntimeChecks(cdp);
+    if (runtime) { result.warmup = warmup; result.runtime = await runRuntimeChecks(cdp); }
     if (envelope) result.envelope = await runEnvelopeCheck(cdp, webPort);
     return result;
   } finally {
@@ -487,6 +505,7 @@ writeFileSync(join(previewDir, 'webcam-preview-metrics.json'), JSON.stringify(re
 console.log(JSON.stringify(results, null, 2));
 for (const result of results) if (result.aspectErrorPercent > 1.5) throw new Error(`${result.case} aspect error ${result.aspectErrorPercent}% exceeds tolerance`);
 const runtime = results.find((result) => result.runtime)?.runtime;
+const warmup = results.find((result) => result.warmup)?.warmup;
 const envelope = results.find((result) => result.envelope)?.envelope;
 if (envelope) {
   const locked = envelope.locked, released = envelope.released;
@@ -497,8 +516,9 @@ if (envelope) {
 if (runtime) {
   writeFileSync(join(previewDir, 'runtime-regression-metrics.json'), JSON.stringify(runtime, null, 2) + '\n');
   const checks = [
+    ['idle gesture warmup', !!warmup && warmup.ready && warmup.warmupStarted && !warmup.loading],
     ['camera closed', runtime.cameraClosed.ready === false && runtime.cameraClosed.state.tracks.length === 0 && runtime.cameraClosed.videoSrcNull && runtime.cameraClosed.wrapperOpacity === '0' && runtime.cameraClosed.menuText.includes('开启')],
-    ['camera reopened', runtime.cameraReopened.ready === true && runtime.cameraReopened.state.tracks.some((track) => track.kind === 'video' && track.readyState === 'live') && runtime.cameraReopened.menuText.includes('关闭')],
+    ['camera reopened with progress', runtime.cameraReopened.ready === true && runtime.cameraReopened.state.tracks.some((track) => track.kind === 'video' && track.readyState === 'live') && runtime.cameraReopened.menuText.includes('关闭') && runtime.cameraReopened.progressEvents.length >= 2 && runtime.cameraReopened.progressEvents.some((event) => event.ratio >= 0.9)],
     ['async Blob encoding', runtime.prepared.blobType === 'image/jpeg' && runtime.prepared.hdBlobType === 'image/jpeg' && runtime.prepared.srcObjectUrl && runtime.prepared.hdObjectUrl && !runtime.prepared.srcIsDataUrl],
     ['Blob IndexedDB storage', runtime.storage.added === 2 && runtime.storage.saveOk && runtime.storage.storedCount === 2 && runtime.storage.storedBlob && runtime.storage.storedHdBlob && !runtime.storage.storedHasDataUrlField],
     ['restore and transfer', runtime.storage.restoredBlob && runtime.storage.restoredObjectUrl && runtime.storage.transferCount === 2 && runtime.storage.transferIsJpegDataUrl],

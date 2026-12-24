@@ -12,7 +12,13 @@
         }
       ]
     },
-    "menuText": "关闭摄像头手势"
+    "menuText": "关闭摄像头手势",
+    "modelState": {
+      "ready": true,
+      "loading": false,
+      "warmupStarted": true,
+      "model": "GPU 就绪"
+    }
   },
   "cameraClosed": {
     "ready": false,
@@ -40,7 +46,25 @@
       ]
     },
     "model": "GPU 就绪",
-    "menuText": "关闭摄像头手势"
+    "menuText": "关闭摄像头手势",
+    "progressEvents": [
+      {
+        "message": "正在加载手势引擎…",
+        "ratio": 0.18
+      },
+      {
+        "message": "手势引擎已加载，正在准备运行环境…",
+        "ratio": 0.3
+      },
+      {
+        "message": "正在下载并初始化识别模型…",
+        "ratio": 0.56
+      },
+      {
+        "message": "手势模型已就绪，正在启动识别…",
+        "ratio": 0.94
+      }
+    ]
   },
   "prepared": {
     "aspect": 0.75,

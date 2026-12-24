@@ -22,9 +22,16 @@
     "sourceAspect": 0.5625,
     "displayedAspect": 0.5625,
     "aspectErrorPercent": 0,
-    "previewDrawn": 12,
+    "previewDrawn": 8,
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\portrait-9x16-mobile.png",
+    "warmup": {
+      "elapsedMs": 3914,
+      "ready": true,
+      "loading": false,
+      "warmupStarted": true,
+      "model": "GPU 就绪"
+    },
     "runtime": {
       "cameraBefore": {
         "ready": true,
@@ -39,7 +46,13 @@
             }
           ]
         },
-        "menuText": "关闭摄像头手势"
+        "menuText": "关闭摄像头手势",
+        "modelState": {
+          "ready": true,
+          "loading": false,
+          "warmupStarted": true,
+          "model": "GPU 就绪"
+        }
       },
       "cameraClosed": {
         "ready": false,
@@ -67,7 +80,25 @@
           ]
         },
         "model": "GPU 就绪",
-        "menuText": "关闭摄像头手势"
+        "menuText": "关闭摄像头手势",
+        "progressEvents": [
+          {
+            "message": "正在加载手势引擎…",
+            "ratio": 0.18
+          },
+          {
+            "message": "手势引擎已加载，正在准备运行环境…",
+            "ratio": 0.3
+          },
+          {
+            "message": "正在下载并初始化识别模型…",
+            "ratio": 0.56
+          },
+          {
+            "message": "手势模型已就绪，正在启动识别…",
+            "ratio": 0.94
+          }
+        ]
       },
       "prepared": {
         "aspect": 0.75,
@@ -173,7 +204,7 @@
     "sourceAspect": 1.7778,
     "displayedAspect": 1.7778,
     "aspectErrorPercent": 0,
-    "previewDrawn": 12,
+    "previewDrawn": 9,
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\landscape-16x9-mobile.png",
     "envelope": {
