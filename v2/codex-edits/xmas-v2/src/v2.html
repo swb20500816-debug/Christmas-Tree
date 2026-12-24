@@ -1,0 +1,125 @@
+<!-- 主界面操作栏（合并版新增） -->
+<div id="xmas-dock" aria-label="圣诞树操作">
+  <button type="button" id="xmas-toggle" class="xmas-dock-btn xmas-dock-primary">✦ 散开</button>
+  <button type="button" id="xmas-photo" class="xmas-dock-btn">＋ 照片</button>
+  <button type="button" id="xmas-more" class="xmas-dock-btn" aria-haspopup="true" aria-expanded="false">⋯ 更多</button>
+</div>
+
+<nav id="xmas-shapes" aria-label="粒子形态">
+  <button type="button" data-shape="tree" class="is-active" aria-pressed="true" title="圣诞树"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l4.2 5.5h-2.4l3.7 5H14l3.8 5.5H6.2L10 13.5H6.5l3.7-5H7.8L12 3z"/><path d="M12 19v2.2"/></svg><span>圣诞树</span></button>
+  <button type="button" data-shape="cloud" aria-pressed="false" title="星光云"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M18.5 16.5l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55.55-1.45z"/></svg><span>星光云</span></button>
+  <button type="button" data-shape="wreath" aria-pressed="false" title="圣诞花环"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6.6"/><circle cx="12" cy="4.6" r="1.1" fill="currentColor" stroke="none"/><circle cx="19" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="19" cy="16" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="19.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="5" cy="16" r="1.1" fill="currentColor" stroke="none"/><circle cx="5" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg><span>花环</span></button>
+  <button type="button" data-shape="heart" aria-pressed="false" title="爱心"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-8.6C1 8.2 3 4.8 6.4 4.8c2 0 3.4 1.1 4.1 2.3.5.6.9 1.2 1.5 2.4.6-1.2 1-1.8 1.5-2.4.7-1.2 2.1-2.3 4.1-2.3 3.4 0 5.4 3.4 3.6 6.6C19 15.6 12 20 12 20z"/></svg><span>爱心</span></button>
+</nav>
+
+<div id="xmas-menu" role="menu" aria-label="更多设置" hidden>
+  <button type="button" role="menuitem" data-xmas-action="edit-letter">编辑信件祝福语</button>
+  <button type="button" role="menuitem" data-xmas-action="friend-export">制作朋友专属页</button>
+  <button type="button" role="menuitem" data-xmas-action="share-generic">直接分享给朋友</button>
+  <button type="button" role="menuitem" data-xmas-action="music-toggle">背景音乐（已开启）</button>
+  <button type="button" role="menuitem" data-xmas-action="clear-memory">清除本机保存的照片与信件</button>
+  <button type="button" role="menuitem" data-xmas-action="gesture-guide">手势说明</button>
+  <button type="button" role="menuitem" data-xmas-action="camera">开启摄像头手势</button>
+<button type="button" role="menuitem" data-xmas-action="camera-preview">隐藏摄像头预览</button>
+<button type="button" role="menuitem" data-xmas-action="quality">画质：高清</button>
+<button type="button" role="menuitem" data-xmas-action="fullscreen">全屏显示</button>
+  <button type="button" role="menuitem" data-xmas-action="hide">隐藏界面</button>
+</div>
+
+<div id="xmas-modal" hidden>
+  <div class="xmas-modal-card" role="dialog" aria-modal="true" aria-labelledby="xmas-modal-title">
+    <h2 id="xmas-modal-title">信件祝福语</h2>
+    <p>最多 800 字，会写在信封里的信纸上；每一行是一段。树顶标题固定为 Merry Christmas。</p>
+    <textarea id="xmas-letter-edit" class="xmas-letter-edit" rows="6" maxlength="800" placeholder="写下你想对朋友说的话…"></textarea>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-edit-cancel">取消</button>
+      <button type="button" id="xmas-edit-save" class="xmas-primary">保存</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-share-modal" hidden>
+  <div class="xmas-modal-card xmas-share-card" role="dialog" aria-modal="true" aria-labelledby="xmas-share-title">
+    <h2 id="xmas-share-title">直接分享给朋友</h2>
+    <p class="xmas-share-help">生成一个通用页面的 HTML 文件，在微信聊天里像发文件一样发给好友，不用再发一条链接。</p>
+    <div class="xmas-share-file" aria-hidden="true">
+      <div class="xmas-share-file-icon">HTML</div>
+      <div class="xmas-share-file-meta"><strong>圣诞树.html</strong><span>通用页面入口 · 约 2 KB · 不含照片和信件</span></div>
+    </div>
+    <p class="xmas-share-tip">好友点开文件后会自动打开这个通用圣诞树页面；对方可以在自己手机上填写照片和信件，内容只存在对方手机里。</p>
+    <ol class="xmas-share-steps">
+      <li>点「保存 HTML 文件」，或在手机上点「分享给微信好友」调起系统分享。</li>
+      <li>在微信聊天里选中这个 <code>.html</code> 文件发给好友（会显示为文件卡片）。</li>
+      <li>好友点开文件会自动跳转；如果只显示预览，点文件里的「打开圣诞树」按钮，或点右上角「···」→「用其他应用打开」。</li>
+    </ol>
+    <p class="xmas-share-warn">如果当前是在微信里打开这个网页，请先点右上角「···」→「在浏览器打开」再保存或分享，微信内置浏览器通常会拦截文件下载。微信不同版本的预览限制不同，文件里的按钮和链接是兜底入口。</p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-share-cancel">关闭</button>
+      <button type="button" id="xmas-share-save">保存 HTML 文件</button>
+      <button type="button" id="xmas-share-wechat" class="xmas-primary">分享给微信好友</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-friend-modal" hidden>
+  <div class="xmas-modal-card xmas-friend-card" role="dialog" aria-modal="true" aria-labelledby="xmas-friend-title">
+    <h2 id="xmas-friend-title">制作朋友专属页</h2>
+    <p class="xmas-friend-help">固定信件和照片给朋友；发布后朋友打开只能看不能改。内容公开可访问，请勿放敏感照片。</p>
+    <p class="xmas-friend-warn" role="note"><strong>发布后任何拿到链接的人都能查看</strong>；已发布标识不能覆盖，需要修改请换标识重新发布。</p>
+    <label for="xmas-friend-slug">专属标识（英文 / 数字 / 短横线）</label>
+    <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
+    <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
+    <textarea id="xmas-friend-letter" class="xmas-letter-edit" rows="5" maxlength="800" placeholder="写下想对朋友说的话…"></textarea>
+    <p class="xmas-friend-note" id="xmas-friend-photos-note"></p>
+    <p class="xmas-friend-published" id="xmas-friend-published" hidden></p>
+    <ol class="xmas-friend-steps">
+      <li>填好标识与正文，点「发布并生成链接」；发布后把专属链接写入 NFC 或发给朋友。</li>
+      <li>如需备份，点「导出 JSON 备份」；专属标识不能重复发布，换标识即可制作另一封。</li>
+    </ol>
+    <p class="xmas-friend-help xmas-friend-nfc-hint">「写入 NFC」需安卓 Chrome / Edge；其他手机复制链接后用 NFC 工具写入。</p>
+    <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button><button type="button" id="xmas-friend-nfc">写入 NFC</button></p>
+    <p class="xmas-friend-link-row"><span>通用主页链接（每个朋友各自填写，内容只存各自手机）：</span><code id="xmas-home-link">—</code><button type="button" id="xmas-home-copy">复制</button><button type="button" id="xmas-home-nfc">写入 NFC</button></p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-friend-cancel">关闭</button>
+      <button type="button" id="xmas-friend-export">导出 JSON 备份</button>
+      <button type="button" id="xmas-friend-publish" class="xmas-primary">发布并生成链接</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-gesture-modal" hidden>
+  <div class="xmas-modal-card xmas-gesture-card" role="dialog" aria-modal="true" aria-labelledby="xmas-gesture-title">
+    <h2 id="xmas-gesture-title">手势指南</h2>
+    <p class="xmas-gesture-intro">开启摄像头后，把手放在画面里，保持 1–2 秒即可触发：</p>
+    <ul class="xmas-gesture-list">
+      <li><span class="xmas-gesture-name">张开手掌</span><span class="xmas-gesture-effect">散开成星光云（星光云状态下移动手掌可拖动星云）</span></li>
+      <li><span class="xmas-gesture-name">握拳 / 伸出 1 指</span><span class="xmas-gesture-effect">聚拢成圣诞树</span></li>
+      <li><span class="xmas-gesture-name">伸出 2 指</span><span class="xmas-gesture-effect">星光云</span></li>
+      <li><span class="xmas-gesture-name">伸出 3 指</span><span class="xmas-gesture-effect">圣诞花环</span></li>
+      <li><span class="xmas-gesture-name">伸出 4 指</span><span class="xmas-gesture-effect">爱心</span></li>
+      <li><span class="xmas-gesture-name">拇指与食指捏合</span><span class="xmas-gesture-effect">依次聚焦 / 查看下一张照片</span></li>
+    </ul>
+    <p class="xmas-gesture-tip">手势识别需要正对手部、光线充足；看照片时点空白处即可返回。在圣诞树上按住并拖动，可以手动旋转圣诞树。</p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-gesture-close" class="xmas-primary">知道了</button>
+    </div>
+  </div>
+</div>
+
+<div id="xmas-profile-error" hidden>
+  <div class="xmas-profile-error-card" role="alertdialog" aria-modal="true" aria-labelledby="xmas-profile-error-title">
+    <p class="xmas-profile-error-kicker">PRIVATE LETTER</p>
+    <h2 id="xmas-profile-error-title">这封专属圣诞信还没上线</h2>
+    <p>链接里的专属标识是 <code id="xmas-profile-error-slug">—</code>，但发布服务里还找不到这封信。</p>
+    <p>可能是创建者还没点「发布并生成链接」，或者链接里的标识写错了。请让创建者重新发布一次，再点下方「重新加载」。</p>
+    <p class="xmas-profile-error-hint">也可以先打开通用圣诞树，每位朋友在各自手机上填写自己的照片和信件。</p>
+    <div class="xmas-modal-actions">
+      <button type="button" id="xmas-profile-error-home">打开通用圣诞树</button>
+      <button type="button" id="xmas-profile-error-retry" class="xmas-primary">重新加载</button>
+    </div>
+  </div>
+</div>
+
+<button type="button" id="xmas-restore" aria-label="显示界面">显示界面</button>
+<div id="xmas-toast" role="status" aria-live="polite"></div>
+<input type="file" id="live-photo-input" class="xmas-file-input" accept="image/*" multiple tabindex="-1" aria-hidden="true">

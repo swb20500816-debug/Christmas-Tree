@@ -1,0 +1,690 @@
+/* 合并版交互层：信封衔接、散开/聚拢按钮、运行时加照片、祝福语/音乐/全屏/隐藏界面、提示 */
+(function () {
+  'use strict';
+  var docEl = document.documentElement;
+  var toastTimer = 0;
+
+  function toast(message) {
+    var el = document.getElementById('xmas-toast');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2800);
+  }
+  window.XmasToast = toast;
+
+  // 专属页 profile 文件缺失/格式错误时：不要再悄悄回退通用设置页，显示明确提示。
+  window.XmasShowFriendError = function (slug) {
+    var box = document.getElementById('xmas-profile-error');
+    if (!box) return;
+    var slugEl = document.getElementById('xmas-profile-error-slug');
+    if (slugEl) slugEl.textContent = slug || '—';
+    box.hidden = false;
+    docEl.classList.add('xmas-profile-error-open');
+    var env = document.getElementById('xmas-envelope');
+    if (env) env.setAttribute('aria-hidden', 'true');
+    var homeBtn = document.getElementById('xmas-profile-error-home');
+    if (homeBtn) homeBtn.addEventListener('click', function () {
+      window.location.href = new URL('./', window.location.href).href;
+    }, { once: true });
+    var retryBtn = document.getElementById('xmas-profile-error-retry');
+    if (retryBtn) retryBtn.addEventListener('click', function () { window.location.reload(); }, { once: true });
+  };
+
+  /* ---------- 1. 信封与设置页衔接 ---------- */
+  var env = document.getElementById('xmas-envelope');
+  var skipRequested = false;
+  var skipBtn = env && env.querySelector('[data-envelope-skip]');
+  if (skipBtn) {
+    skipBtn.addEventListener('click', function () { skipRequested = true; }, true);
+  }
+  document.addEventListener('xmas:envelope-closed', function () {
+    docEl.classList.remove('xmas-envelope-locked');
+    if (skipRequested) {
+      skipRequested = false;
+      if (window.__xmasStartWithoutSetup) window.__xmasStartWithoutSetup();
+    } else if (window.__xmasShowSetup) {
+      window.__xmasShowSetup();
+    }
+  });
+  if (window.__xmasDemo) {
+    if (env) { env.hidden = true; env.style.display = 'none'; }
+    docEl.classList.remove('xmas-envelope-locked');
+    docEl.classList.add('xmas-started');
+  }
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (env && !window.__xmasEnvelopeReady && !window.__xmasDemo && window.__xmasShowSetup) {
+        window.__xmasShowSetup();
+      }
+    }, 1600);
+  });
+
+  /* ---------- 2. 散开 / 聚拢按钮 ---------- */
+  var toggleBtn = document.getElementById('xmas-toggle');
+  function syncMode(mode) {
+    if (!toggleBtn) return;
+    var m = mode || (window.__xmasGetMode ? window.__xmasGetMode() : 'TREE');
+    toggleBtn.textContent = m === 'TREE' ? '散开' : '聚拢';
+    toggleBtn.setAttribute('aria-label', m === 'TREE' ? '让圣诞树散开' : '让星光聚成圣诞树');
+  }
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', function () {
+      if (window.__xmasToggleMode) window.__xmasToggleMode();
+      else toast('圣诞树还在加载，请稍等一下');
+    });
+  }
+  window.addEventListener('xmas:mode', function (e) { syncMode(e.detail); });
+  setTimeout(function () { syncMode(); }, 1400);
+
+  /* ---------- 3. 更多菜单 ---------- */
+  var moreBtn = document.getElementById('xmas-more');
+  var menu = document.getElementById('xmas-menu');
+  function syncCameraPreviewText() {
+    var action = menu && menu.querySelector('[data-xmas-action="camera-preview"]');
+    if (!action) return;
+    action.textContent = docEl.classList.contains('xmas-cam-hidden') ? '显示摄像头预览' : '隐藏摄像头预览';
+  }
+  function syncQualityMenuText() {
+    var action = menu && menu.querySelector('[data-xmas-action="quality"]');
+    if (!action) return;
+    var q = typeof window.XmasGetRenderQuality === 'function' ? window.XmasGetRenderQuality() : 'hd';
+    action.textContent = '画质：' + (q === 'smooth' ? '流畅' : '高清');
+  }
+  function syncMenuTexts() {
+    if (!menu) return;
+    syncCameraPreviewText();
+    syncMusicMenuText();
+    syncQualityMenuText();
+    if (typeof syncCameraMenuItem === 'function') syncCameraMenuItem();
+  }
+  function setMenu(open) {
+    if (!menu) return;
+    menu.hidden = !open;
+    if (moreBtn) moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (moreBtn && menu) {
+    moreBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var willOpen = menu.hidden;
+      if (willOpen) syncMenuTexts();
+      setMenu(willOpen);
+    });
+    document.addEventListener('click', function (e) {
+      if (menu.hidden) return;
+      var t = e.target;
+      if ((menu.contains && menu.contains(t)) || (moreBtn.contains && moreBtn.contains(t))) return;
+      setMenu(false);
+    });
+  }
+  setTimeout(function () { syncMenuTexts(); }, 1600);
+
+  /* ---------- 4. 文件：加照片 / 换音乐 ---------- */
+  var photoInput = document.getElementById('live-photo-input');
+  var photoBtn = document.getElementById('xmas-photo');
+  var photoBusy = false;
+  function photoMax() { return window.XMAS_MAX_PHOTOS || 20; }
+  function photoCount() { return window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0; }
+  if (photoBtn && photoInput) {
+    photoBtn.addEventListener('click', function () {
+      if (photoBusy) { toast('正在处理上一批照片…'); return; }
+      var max = photoMax();
+      if (photoCount() >= max) { toast('最多挂 ' + max + ' 张照片'); return; }
+      photoInput.click();
+    });
+    photoInput.addEventListener('change', function () {
+      var files = photoInput.files ? Array.prototype.slice.call(photoInput.files) : [];
+      photoInput.value = '';
+      if (!files.length) return;
+      var max = photoMax();
+      var room = Math.max(0, max - photoCount());
+      if (!room) { toast('最多挂 ' + max + ' 张照片'); return; }
+      var picked = files.slice(0, room);
+      photoBusy = true;
+      toast('正在处理 ' + picked.length + ' 张照片…');
+      (async function () {
+        var prepared = [];
+        for (var i = 0; i < picked.length; i++) {
+          try {
+            if (window.XmasPreparePhoto) prepared.push(await window.XmasPreparePhoto(picked[i]));
+          } catch (err) { /* 跳过无法解码的图片 */ }
+        }
+        if (prepared.length && window.addPhotosToRunningScene) {
+          window.addPhotosToRunningScene(prepared);
+          toast('已挂上 ' + prepared.length + ' 张照片');
+          syncMenuTexts();
+        } else if (picked.length) {
+          toast('这些图片无法读取，换几张试试');
+        }
+        if (files.length > picked.length) {
+          setTimeout(function () { toast('最多挂 ' + max + ' 张照片'); }, 1600);
+        }
+        photoBusy = false;
+      })();
+    });
+  }
+
+  /* ---------- 5. 编辑信件祝福语 / 朋友专属页弹窗 ---------- */
+  var modal = document.getElementById('xmas-modal');
+  var letterEdit = document.getElementById('xmas-letter-edit');
+  function openLetterModal() {
+    if (window.__xmasFriendProfile) return;
+    if (!modal || !letterEdit) return;
+    var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
+    if (!current) {
+      var li = document.getElementById('letter-input');
+      current = li ? li.value : '';
+    }
+    letterEdit.value = current;
+    modal.hidden = false;
+    setTimeout(function () { letterEdit.focus(); try { letterEdit.setSelectionRange(letterEdit.value.length, letterEdit.value.length); } catch (e) {} }, 60);
+  }
+  function closeLetterModal() {
+    if (modal) modal.hidden = true;
+  }
+  function saveLetter() {
+    if (!letterEdit) return;
+    var value = (letterEdit.value || '').trim().slice(0, 800);
+    if (!value) { toast('信纸正文不能为空'); return; }
+    if (window.XmasSaveLetter) window.XmasSaveLetter(value);
+    var li = document.getElementById('letter-input');
+    if (li) li.value = value;
+    closeLetterModal();
+    toast('信件祝福语已更新');
+  }
+  var editSave = document.getElementById('xmas-edit-save');
+  var editCancel = document.getElementById('xmas-edit-cancel');
+  if (editSave) editSave.addEventListener('click', saveLetter);
+  if (editCancel) editCancel.addEventListener('click', closeLetterModal);
+  if (modal) {
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeLetterModal(); });
+  }
+  if (letterEdit) {
+    letterEdit.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveLetter(); }
+    });
+  }
+
+  // 朋友专属页：把当前信件和照片导出成 <slug>.json；链接为 ?to=<slug>。
+  var friendModal = document.getElementById('xmas-friend-modal');
+  var friendSlug = document.getElementById('xmas-friend-slug');
+  var friendLetter = document.getElementById('xmas-friend-letter');
+  var friendNote = document.getElementById('xmas-friend-photos-note');
+  var friendLink = document.getElementById('xmas-friend-link');
+  var friendExportBtn = document.getElementById('xmas-friend-export');
+  var friendPublishBtn = document.getElementById('xmas-friend-publish');
+  var friendPublished = document.getElementById('xmas-friend-published');
+  var friendCopyBtn = document.getElementById('xmas-friend-copy');
+  var friendNfcBtn = document.getElementById('xmas-friend-nfc');
+  var friendCancelBtn = document.getElementById('xmas-friend-cancel');
+  var homeLink = document.getElementById('xmas-home-link');
+  var homeCopyBtn = document.getElementById('xmas-home-copy');
+  var homeNfcBtn = document.getElementById('xmas-home-nfc');
+  var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
+  var publishedSlug = '';
+  function profileApiBase() {
+    var override = window.XMAS_PROFILE_API_OVERRIDE;
+    if (typeof override === 'string') return override.replace(/\/+$/, '');
+    var meta = document.querySelector('meta[name="xmas-profile-api"]');
+    return meta ? String(meta.getAttribute('content') || '').replace(/\/+$/, '') : '';
+  }
+  function friendSlugValue() {
+    return (friendSlug && friendSlug.value ? friendSlug.value : '').trim();
+  }
+  function friendLinkUrl() {
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) return '';
+    return new URL('./?to=' + encodeURIComponent(slug), location.href).href;
+  }
+  function homeLinkUrl() {
+    return new URL('./', location.href).href;
+  }
+  function updateFriendLinkPreview() {
+    var url = friendLinkUrl();
+    if (friendLink) friendLink.textContent = url || '—';
+    if (homeLink) homeLink.textContent = homeLinkUrl();
+    if (publishedSlug && friendSlugValue() !== publishedSlug) {
+      publishedSlug = '';
+      if (friendPublished) friendPublished.hidden = true;
+    }
+    return url;
+  }
+  if (friendSlug) friendSlug.addEventListener('input', updateFriendLinkPreview);
+  function defaultFriendSlug() {
+    var d = new Date();
+    var mm = String(d.getMonth() + 1);
+    var dd = String(d.getDate());
+    if (mm.length < 2) mm = '0' + mm;
+    if (dd.length < 2) dd = '0' + dd;
+    return 'friend-' + String(d.getFullYear()).slice(2) + mm + dd + '-' + Math.random().toString(36).slice(2, 6);
+  }
+  function openFriendModal() {
+    if (window.__xmasFriendProfile) return;
+    if (!friendModal) return;
+    if (friendSlug && !friendSlug.value) friendSlug.value = defaultFriendSlug();
+    if (friendLetter) {
+      var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
+      if (!current) { var li = document.getElementById('letter-input'); current = li ? li.value : ''; }
+      friendLetter.value = current;
+    }
+    if (friendNote) {
+      var n = window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0;
+      friendNote.textContent = n
+      ? '将使用当前树上的 ' + n + ' 张照片（已自动压缩）。'
+        : '当前树上没有照片：可以只导出文字信件；想要带照片的专属页，请先关闭本窗，点底部「＋ 照片」挂好照片后再导出。';
+    }
+    updateFriendLinkPreview();
+    friendModal.hidden = false;
+    setTimeout(function () { if (friendSlug) friendSlug.focus(); }, 60);
+  }
+  function closeFriendModal() {
+    if (friendModal) friendModal.hidden = true;
+  }
+  function exportFriendProfile() {
+    if (!friendModal) return;
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) {
+      toast('专属标识只能用英文、数字、短横线，且以英文或数字开头');
+      return;
+    }
+    var letter = (friendLetter && friendLetter.value ? friendLetter.value : '').trim().slice(0, 800);
+    if (!letter) { toast('请先填写信纸正文'); return; }
+    var photos = window.__xmasGetPhotos ? window.__xmasGetPhotos() : [];
+    var data = { slug: slug, letter: letter, photos: photos, createdAt: new Date().toISOString() };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = slug + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+    updateFriendLinkPreview();
+    toast('已导出 ' + slug + '.json 备份；发布专属页请点「发布并生成链接」');
+  }
+  if (friendExportBtn) friendExportBtn.addEventListener('click', exportFriendProfile);
+  function publishFriendProfile() {
+    if (!friendModal) return;
+    var apiBase = profileApiBase();
+    if (!apiBase) {
+      toast('发布服务还未配置，请先使用「导出 JSON 备份」');
+      return;
+    }
+    var slug = friendSlugValue();
+    if (!FRIEND_SLUG_RE.test(slug)) {
+      toast('专属标识只能用英文、数字、短横线，且以英文或数字开头');
+      return;
+    }
+    var letter = (friendLetter && friendLetter.value ? friendLetter.value : '').trim().slice(0, 800);
+    if (!letter) { toast('请先填写信纸正文'); return; }
+    var photos = (window.__xmasGetPhotos ? window.__xmasGetPhotos() : []).map(function (p) {
+      return { src: p.src, aspect: p.aspect };
+    });
+    var originalText = friendPublishBtn ? friendPublishBtn.textContent : '发布并生成链接';
+    if (friendPublishBtn) { friendPublishBtn.disabled = true; friendPublishBtn.textContent = '正在发布…'; }
+    function restore() {
+      if (friendPublishBtn) { friendPublishBtn.disabled = false; friendPublishBtn.textContent = originalText || '发布并生成链接'; }
+    }
+    fetch(apiBase + '/api/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: slug, letter: letter, photos: photos })
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        return { res: res, data: data };
+      });
+    }).then(function (result) {
+      var res = result.res;
+      var data = result.data;
+      if (res.ok && data && data.ok) {
+        publishedSlug = slug;
+        if (friendPublished) {
+          friendPublished.textContent = '已发布「' + slug + '」，内容保留 365 天。现在可以复制专属链接或写入 NFC 发给朋友。';
+          friendPublished.hidden = false;
+        }
+        updateFriendLinkPreview();
+        toast('已发布！复制专属链接或写入 NFC 发给朋友');
+        restore();
+        return;
+      }
+      var msg = data && data.message ? data.message : '';
+      if (res.status === 409) toast(msg || '这个专属标识已经被使用，请换一个标识再发布');
+      else if (res.status === 413) toast(msg || '照片或内容过大，请减少照片数量或换小一点的图片');
+      else if (res.status === 400) toast(msg || '请检查专属标识和信件正文');
+      else if (res.status === 503) toast(msg || '发布空间已满，暂时无法发布新内容');
+      else toast(msg || ('发布失败（HTTP ' + res.status + '），请稍后重试或先导出 JSON 备份'));
+      restore();
+    }).catch(function () {
+      toast('发布失败，请检查网络后重试，或先导出 JSON 备份');
+      restore();
+    });
+  }
+  if (friendPublishBtn) friendPublishBtn.addEventListener('click', publishFriendProfile);
+  if (friendCancelBtn) friendCancelBtn.addEventListener('click', closeFriendModal);
+  if (friendModal) {
+    friendModal.addEventListener('click', function (e) { if (e.target === friendModal) closeFriendModal(); });
+  }
+  if (friendCopyBtn) {
+    friendCopyBtn.addEventListener('click', function () {
+      var link = friendLinkUrl();
+      if (!link) { toast('专属标识只能用英文、数字、短横线，且以英文或数字开头'); return; }
+      copyLink(link, '专属链接已复制；请先确认已点「发布并生成链接」');
+    });
+  }
+  if (homeCopyBtn) homeCopyBtn.addEventListener('click', function () {
+    copyLink(homeLinkUrl(), '通用主页链接已复制');
+  });
+  function copyLink(link, okMessage) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function () { toast(okMessage); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
+    } else {
+      toast('当前浏览器不支持自动复制，请长按链接手动复制');
+    }
+  }
+  function writeNfcLink(url, btn) {
+    if (!url) { toast('请先填写有效的专属标识'); return; }
+    if (typeof window.NDEFReader === 'undefined' || !window.isSecureContext) {
+      toast('当前浏览器不支持网页写入 NFC：请用安卓 Chrome / Edge 打开，或复制链接后用手机 NFC 工具写入');
+      return;
+    }
+    var originalText = btn ? btn.textContent : '写入 NFC';
+    if (btn) { btn.disabled = true; btn.textContent = '请碰一碰…'; }
+    function restore() {
+      if (btn) { btn.disabled = false; btn.textContent = originalText || '写入 NFC'; }
+    }
+    function fail(e) {
+      var name = e && e.name ? e.name : '';
+      if (name === 'NotAllowedError') toast('未获得 NFC 权限，请允许后重试');
+      else if (name === 'NotSupportedError') toast('当前设备或浏览器不支持 NFC 写入');
+      else if (name === 'NetworkError' || name === 'NotFoundError') toast('未检测到 NFC 标签，请把标签靠近手机后再试');
+      else if (name === 'AbortError') toast('NFC 写入已取消');
+      else toast('写入 NFC 失败：' + (e && e.message ? e.message : '请重试'));
+      restore();
+    }
+    try {
+      var ndef = new window.NDEFReader();
+      Promise.resolve(ndef.write({ records: [{ recordType: 'url', data: url }] })).then(function () {
+        toast('已写入 NFC 标签，请用手机碰一碰测试');
+        restore();
+      }).catch(fail);
+    } catch (e) {
+      toast('当前环境无法写入 NFC：' + (e && e.message ? e.message : '请重试'));
+      restore();
+    }
+  }
+  if (friendNfcBtn) friendNfcBtn.addEventListener('click', function () {
+    writeNfcLink(friendLinkUrl(), friendNfcBtn);
+  });
+  if (homeNfcBtn) homeNfcBtn.addEventListener('click', function () {
+    writeNfcLink(homeLinkUrl(), homeNfcBtn);
+  });
+
+  // 直接分享给朋友：生成一个通用页面入口 HTML，可在微信里作为文件发给好友。
+  var shareModal = document.getElementById('xmas-share-modal');
+  var shareCancelBtn = document.getElementById('xmas-share-cancel');
+  var shareSaveBtn = document.getElementById('xmas-share-save');
+  var shareWechatBtn = document.getElementById('xmas-share-wechat');
+  var SHARE_FILE_NAME = '圣诞树.html';
+  function sharePageUrl() {
+    return new URL('./', location.href).href;
+  }
+  function buildShareHtml() {
+    var url = sharePageUrl();
+    var attr = url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return [
+      '<!doctype html>',
+      '<html lang="zh-CN">',
+      '<head>',
+      '<meta charset="utf-8">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+      '<meta http-equiv="refresh" content="0;url=' + attr + '">',
+      '<title>圣诞树 · 点开进入</title>',
+      '</head>',
+      '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:radial-gradient(120% 90% at 50% 10%,#2a1a0b 0%,#0d0804 55%,#050302 100%);color:#f8ecd6;font:15px/1.7 system-ui,-apple-system,PingFang SC,Microsoft YaHei,sans-serif">',
+      '<main style="width:min(420px,100%);box-sizing:border-box;padding:28px 22px 24px;text-align:center;border:1px solid rgba(240,194,122,.34);border-radius:22px;background:linear-gradient(160deg,rgba(40,27,15,.94),rgba(12,8,5,.96));box-shadow:0 24px 70px rgba(0,0,0,.6)">',
+      '<div style="font-size:30px;line-height:1;color:#f0c27a;margin-bottom:12px" aria-hidden="true">✦</div>',
+      '<h1 style="margin:0 0 8px;font:500 22px/1.4 Georgia,SimSun,serif;letter-spacing:.04em;color:#f6d9a4">你的圣诞树已经准备好了</h1>',
+      '<p style="margin:0 0 14px;color:#cdbb9f;font-size:13px">正在为你打开通用圣诞树页面…</p>',
+      '<a id="xmas-open" href="' + attr + '" style="display:inline-block;margin:8px 0 16px;padding:12px 28px;border-radius:999px;background:linear-gradient(135deg,#fae0b0,#f0c27a 55%,#e0a85c);color:#2a1708;font-weight:700;text-decoration:none;box-shadow:0 8px 24px rgba(240,194,122,.25)">打开圣诞树</a>',
+      '<p style="margin:0;font-size:12px;line-height:1.7;color:#a8967c">如果没有自动跳转，请点上面的按钮。<br>在微信里若只显示预览，请点右上角「···」→「用其他应用打开」。</p>',
+      '</main>',
+      '</body>',
+      '</html>'
+    ].join('\n');
+  }
+  function saveShareFile() {
+    var html = buildShareHtml();
+    var blob = new Blob([String.fromCharCode(0xFEFF), html], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = SHARE_FILE_NAME;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+  }
+  function openShareModal() {
+    if (window.__xmasFriendProfile) return;
+    if (!shareModal) return;
+    shareModal.hidden = false;
+    setTimeout(function () { if (shareSaveBtn) shareSaveBtn.focus(); }, 60);
+  }
+  function closeShareModal() {
+    if (shareModal) shareModal.hidden = true;
+  }
+  if (shareCancelBtn) shareCancelBtn.addEventListener('click', closeShareModal);
+  if (shareModal) {
+    shareModal.addEventListener('click', function (e) { if (e.target === shareModal) closeShareModal(); });
+  }
+  if (shareSaveBtn) {
+    shareSaveBtn.addEventListener('click', function () {
+      saveShareFile();
+      toast('已保存「' + SHARE_FILE_NAME + '」，请在微信里作为文件发给好友');
+    });
+  }
+  if (shareWechatBtn) {
+    shareWechatBtn.addEventListener('click', function () {
+      var html = buildShareHtml();
+      var file = null;
+      try { file = new File([String.fromCharCode(0xFEFF), html], SHARE_FILE_NAME, { type: 'text/html' }); } catch (e) {}
+      var canShareFiles = false;
+      try {
+        canShareFiles = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
+      } catch (e) {}
+      if (canShareFiles) {
+        shareWechatBtn.disabled = true;
+        var restore = function () { shareWechatBtn.disabled = false; };
+        try {
+          navigator.share({ files: [file], title: '圣诞树 · 通用页面', text: '点开这个 HTML 文件，进入通用圣诞树页面' }).then(function () {
+            toast('已打开发送面板，请选择微信好友发送');
+          }).catch(function (err) {
+            if (err && err.name === 'AbortError') { restore(); return; }
+            saveShareFile();
+            toast('无法调起系统分享，已保存 HTML 文件，请在微信里发给好友');
+          }).then(restore, restore);
+        } catch (e) {
+          saveShareFile();
+          toast('无法调起系统分享，已保存 HTML 文件，请在微信里发给好友');
+          restore();
+        }
+        return;
+      }
+      saveShareFile();
+      toast('已保存「' + SHARE_FILE_NAME + '」，请在微信里作为文件发给好友');
+    });
+  }
+
+  /* ---------- 5.1 手势指南弹窗 ---------- */
+  var gestureModal = document.getElementById('xmas-gesture-modal');
+  var gestureCloseBtn = document.getElementById('xmas-gesture-close');
+  var gestureGuideAutoShown = false;
+  function openGestureGuide() {
+    if (!gestureModal) return;
+    setMenu(false);
+    gestureModal.hidden = false;
+    setTimeout(function () { if (gestureCloseBtn) gestureCloseBtn.focus(); }, 60);
+  }
+  function closeGestureGuide() {
+    if (gestureModal) gestureModal.hidden = true;
+  }
+  window.XmasOpenGestureGuide = openGestureGuide;
+  if (gestureCloseBtn) gestureCloseBtn.addEventListener('click', closeGestureGuide);
+  if (gestureModal) {
+    gestureModal.addEventListener('click', function (e) { if (e.target === gestureModal) closeGestureGuide(); });
+  }
+
+  /* ---------- 6. 全屏 / 摄像头 / 隐藏界面 ---------- */
+  function toggleFullscreen() {
+    var active = document.fullscreenElement || document.webkitFullscreenElement;
+    if (active) {
+      var exit = document.exitFullscreen || document.webkitExitFullscreen || document.webkitCancelFullScreen;
+      if (exit) { try { exit.call(document); } catch (e) {} }
+      return;
+    }
+    var req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    if (!req) { toast('当前浏览器不支持网页全屏，可用「隐藏界面」'); return; }
+    try {
+      var p = req.call(docEl);
+      if (p && p.catch) p.catch(function () { toast('当前浏览器不允许全屏'); });
+    } catch (e) { toast('当前浏览器不支持网页全屏，可用「隐藏界面」'); }
+  }
+  function syncCameraMenuItem() {
+    var cameraAction = menu && menu.querySelector('[data-xmas-action="camera"]');
+    if (!cameraAction) return;
+    var ready = window.__xmasCamReady ? window.__xmasCamReady() : false;
+    cameraAction.textContent = ready ? '摄像头手势已开启' : '开启摄像头手势';
+  }
+  function syncMusicMenuText() {
+    var musicAction = menu && menu.querySelector('[data-xmas-action="music-toggle"]');
+    if (!musicAction) return;
+    var enabled = window.__xmasMusicEnabled ? !!window.__xmasMusicEnabled() : true;
+    musicAction.textContent = enabled ? '背景音乐（已开启）' : '背景音乐（已关闭）';
+  }
+  function enableCameraFromMenu() {
+    if (window.__xmasCamReady && window.__xmasCamReady()) { toast('摄像头手势已开启'); return; }
+    if (!window.__xmasEnableCamera) { toast('当前环境不支持摄像头'); return; }
+    toast('正在请求摄像头权限…');
+    window.__xmasEnableCamera().then(function () {
+      var wrap = document.getElementById('webcam-wrapper');
+      if (wrap) wrap.style.opacity = '0.65';
+      syncCameraMenuItem();
+      syncCameraPreviewText();
+      toast('手势已开启，可查看手势说明');
+      if (!gestureGuideAutoShown) {
+        gestureGuideAutoShown = true;
+        openGestureGuide();
+      }
+    }).catch(function (err) {
+      toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
+    });
+  }
+  function toggleCameraPreview() {
+    if (!(window.__xmasCamReady && window.__xmasCamReady())) { toast('请先开启摄像头手势'); return; }
+    var hidden = docEl.classList.toggle('xmas-cam-hidden');
+    syncCameraPreviewText();
+    toast(hidden ? '摄像头预览已隐藏，手势仍可识别' : '摄像头预览已显示');
+  }
+  function setUiHidden(hidden) {
+    if (hidden) docEl.classList.add('xmas-ui-hidden');
+    else docEl.classList.remove('xmas-ui-hidden');
+    setMenu(false);
+    closeLetterModal();
+    closeFriendModal();
+    closeShareModal();
+    closeGestureGuide();
+  }
+  var restoreBtn = document.getElementById('xmas-restore');
+  if (restoreBtn) restoreBtn.addEventListener('click', function () { setUiHidden(false); });
+  if (menu) {
+    menu.addEventListener('click', function (e) {
+      var actionEl = e.target && e.target.closest ? e.target.closest('[data-xmas-action]') : null;
+      if (!actionEl) return;
+      var action = actionEl.getAttribute('data-xmas-action');
+      setMenu(false);
+      if (action === 'edit-letter') openLetterModal();
+      else if (action === 'friend-export') openFriendModal();
+      else if (action === 'share-generic') openShareModal();
+      else if (action === 'music-toggle') {
+        if (typeof window.XmasMusicToggle === 'function') {
+          var musicEnabled = !!window.XmasMusicToggle();
+          syncMusicMenuText();
+          toast(musicEnabled ? '背景音乐已开启' : '背景音乐已关闭');
+        } else {
+          toast('当前环境不支持切换音乐');
+        }
+      }
+      else if (action === 'gesture-guide') openGestureGuide();
+      else if (action === 'clear-memory') {
+        if (window.__xmasFriendProfile) return;
+        if (window.confirm && !window.confirm('清除本机保存的照片和信件祝福语？当前画面不会改变，下次打开不再自动恢复。')) return;
+        if (window.__xmasMemoryClear) {
+          window.__xmasMemoryClear().then(function () { toast('已清除本机保存的照片和信件'); });
+        } else {
+          toast('当前环境不支持清除本机记录');
+        }
+      }
+      else if (action === 'camera') enableCameraFromMenu();
+      else if (action === 'camera-preview') toggleCameraPreview();
+      else if (action === 'quality') {
+        if (typeof window.XmasGetRenderQuality === 'function' && typeof window.XmasSetRenderQuality === 'function') {
+          var nextQuality = window.XmasGetRenderQuality() === 'smooth' ? 'hd' : 'smooth';
+          var appliedQuality = window.XmasSetRenderQuality(nextQuality);
+          syncQualityMenuText();
+          toast(appliedQuality === 'smooth' ? '已切换为流畅画质（降低渲染分辨率）' : '已切换为高清画质');
+        } else {
+          toast('当前环境不支持切换画质');
+        }
+      }
+      else if (action === 'fullscreen') toggleFullscreen();
+      else if (action === 'hide') setUiHidden(true);
+    });
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.defaultPrevented) return;
+    var tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+    if (e.key === 'Escape') {
+      if (gestureModal && !gestureModal.hidden) closeGestureGuide();
+      else if (shareModal && !shareModal.hidden) closeShareModal();
+      else if (friendModal && !friendModal.hidden) closeFriendModal();
+      else if (modal && !modal.hidden) closeLetterModal();
+      else if (menu && !menu.hidden) setMenu(false);
+    }
+    if (e.key === 'h' || e.key === 'H') {
+      setUiHidden(!docEl.classList.contains('xmas-ui-hidden'));
+    }
+  });
+
+  // 底部四形态切换栏：圣诞树 / 星光云 / 圣诞花环 / 爱心
+  var shapeNav = document.getElementById('xmas-shapes');
+  if (shapeNav) {
+    shapeNav.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-shape]') : null;
+      if (!btn) return;
+      var shape = btn.getAttribute('data-shape');
+      if (window.__xmasSetShape) window.__xmasSetShape(shape);
+    });
+  }
+
+  // 专属页加载结果提示（异步 fetch 完成后）
+  if (window.__xmasMemoryReady && window.__xmasMemoryReady.then) {
+    window.__xmasMemoryReady.then(function () {
+      if (window.__xmasFriendProfile) toast('已打开 ' + window.__xmasFriendProfile.slug + ' 的专属圣诞信');
+    });
+  }
+
+  // 复访/弱网体验：Service Worker 缓存静态资源（HTML network-first，/friends/ 与音频不拦截）。
+  try {
+    var swEnabled = 'serviceWorker' in navigator
+      && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      && !/[?&]sw=0(?:&|$)/.test(location.search);
+    if (swEnabled) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  } catch (e) {}
+})();

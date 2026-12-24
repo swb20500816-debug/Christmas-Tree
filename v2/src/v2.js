@@ -225,7 +225,7 @@
   var publishedSlug = '';
   function profileApiBase() {
     var override = window.XMAS_PROFILE_API_OVERRIDE;
-    if (typeof override === 'string' && override) return override.replace(/\/+$/, '');
+    if (typeof override === 'string') return override.replace(/\/+$/, '');
     var meta = document.querySelector('meta[name="xmas-profile-api"]');
     return meta ? String(meta.getAttribute('content') || '').replace(/\/+$/, '') : '';
   }

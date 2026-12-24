@@ -75,6 +75,10 @@
     state = 'reading';
     root.dataset.state = 'reading';
     setInert(stage, true);
+    // 专属页还没取到信件文字时，先把信纸占位内容显示出来；正文到了会立刻替换。
+    if (window.__xmasFriendLoading && !window.__xmasFriendProfile && typeof window.XmasSetLetter === 'function') {
+      try { window.XmasSetLetter('正在打开这封专属圣诞信…'); } catch (ignored) {}
+    }
     reading.hidden = false;
     window.requestAnimationFrame(function () {
       if (state !== 'reading') return;
@@ -91,26 +95,9 @@
     pushHistory();
     later(prefersReduced() ? 40 : 880, showReading);
   }
-  var pendingOpen = false;
-  var openHint = root.querySelector('.xmas-envelope__hint');
-  var openHintText = openHint ? openHint.textContent : '';
   function openEnvelope() {
-    if (state !== 'closed' || pendingOpen) return;
-    var ready = window.__xmasMemoryReady;
-    if (ready && typeof ready.then === 'function') {
-      pendingOpen = true;
-      root.classList.add('is-loading');
-      openButton.setAttribute('aria-busy', 'true');
-      if (openHint) openHint.textContent = '正在打开这封圣诞信…';
-      var unlock = function () {
-        pendingOpen = false;
-        root.classList.remove('is-loading');
-        openButton.removeAttribute('aria-busy');
-        if (openHint) openHint.textContent = openHintText;
-      };
-      ready.then(function () { unlock(); beginOpen(); }, function () { unlock(); beginOpen(); });
-      return;
-    }
+    // 不再等网络或本机记忆加载：先翻开信封（动画约 0.9 秒），专属页文字/照片在后台到达后更新。
+    if (state !== 'closed') return;
     beginOpen();
   }
 

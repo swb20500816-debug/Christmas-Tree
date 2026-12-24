@@ -10,6 +10,9 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="xmas-profile-api" content="https://xmas-friends-swb-iqvd.netlify.app">
+    <link rel="preconnect" href="https://xmas-friends-swb-iqvd.netlify.app" crossorigin>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="dns-prefetch" href="https://raw.githubusercontent.com">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2307140f'/%3E%3Cpath d='M16 4l3.2 7.6L27 12.6l-5.8 5.1 1.8 8.1L16 21.4l-6.9 4.4 1.8-8.1L4.9 12.6l7.8-1z' fill='%23ffe6a3'/%3E%3C/svg%3E">
     <title>Merry Christmas · 圣诞树</title>
     <style>
@@ -316,7 +319,8 @@ h1 { word-break: break-word; }
         const FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
         function profileApiBase() {
             var override = window.XMAS_PROFILE_API_OVERRIDE;
-            if (typeof override === 'string' && override) return override.replace(/\/+$/, '');
+            // 字符串（包括空字符串）可显式覆盖配置；空字符串表示禁用发布服务（测试/离线使用）。
+            if (typeof override === 'string') return override.replace(/\/+$/, '');
             var meta = document.querySelector('meta[name="xmas-profile-api"]');
             return meta ? String(meta.getAttribute('content') || '').replace(/\/+$/, '') : '';
         }
@@ -324,6 +328,115 @@ h1 { word-break: break-word; }
         window.__xmasFriendProfile = null;
         window.__xmasFriendProfileError = '';
         window.__xmasFriendReady = Promise.resolve(null);
+        window.__xmasFriendPhotosReady = Promise.resolve([]);
+        window.__xmasFriendMeta = null;
+        window.__xmasFriendLoading = false;
+
+        // 专属页本机缓存：meta（文字）存 localStorage，完整照片存 IndexedDB。
+        // 同一台手机再次碰 NFC 时先用缓存立即显示，不等网络；之后后台刷新。
+        const PROFILE_CACHE_DB = 'xmas-v2-friend-cache-v1';
+        const PROFILE_CACHE_STORE = 'profiles';
+        const PROFILE_META_CACHE_PREFIX = 'xmas-v2-profile-meta-v1:';
+        function readCachedProfileMeta(slug) {
+            try {
+                const raw = localStorage.getItem(PROFILE_META_CACHE_PREFIX + slug);
+                if (!raw) return null;
+                const meta = JSON.parse(raw);
+                if (!meta || meta.slug !== slug) return null;
+                if (meta.expiresAt && Date.parse(meta.expiresAt) <= Date.now()) {
+                    try { localStorage.removeItem(PROFILE_META_CACHE_PREFIX + slug); } catch (e) {}
+                    return null;
+                }
+                const letter = tidyLetter(meta.letter);
+                const photoCount = Math.max(0, Math.min(XMAS_MAX_PHOTOS, Number(meta.photoCount) || 0));
+                if (!letter && !photoCount) return null;
+                return { slug: slug, letter: letter, photoCount: photoCount, createdAt: meta.createdAt || null, expiresAt: meta.expiresAt || null };
+            } catch (e) { return null; }
+        }
+        function writeCachedProfileMeta(profile) {
+            if (!profile || !profile.slug) return;
+            try {
+                const photos = Array.isArray(profile.photos) ? profile.photos : [];
+                const count = Number.isFinite(Number(profile.photoCount)) ? Number(profile.photoCount) : photos.length;
+                localStorage.setItem(PROFILE_META_CACHE_PREFIX + profile.slug, JSON.stringify({
+                    slug: profile.slug, letter: tidyLetter(profile.letter),
+                    photoCount: count, createdAt: profile.createdAt || null, expiresAt: profile.expiresAt || null
+                }));
+            } catch (e) {}
+        }
+        function openProfileCacheDb() {
+            return new Promise(function (resolve, reject) {
+                if (!('indexedDB' in window)) { reject(new Error('IndexedDB unavailable')); return; }
+                let req;
+                try { req = indexedDB.open(PROFILE_CACHE_DB, 1); } catch (e) { reject(e); return; }
+                req.onupgradeneeded = function () {
+                    try {
+                        if (!req.result.objectStoreNames.contains(PROFILE_CACHE_STORE)) req.result.createObjectStore(PROFILE_CACHE_STORE);
+                    } catch (e) {}
+                };
+                req.onsuccess = function () { resolve(req.result); };
+                req.onerror = function () { reject(req.error || new Error('IndexedDB open failed')); };
+                req.onblocked = function () { reject(new Error('IndexedDB blocked')); };
+            });
+        }
+        async function readCachedProfile(slug) {
+            let db = null;
+            try {
+                db = await openProfileCacheDb();
+                const stored = await new Promise(function (resolve) {
+                    try {
+                        const tx = db.transaction(PROFILE_CACHE_STORE, 'readonly');
+                        const rq = tx.objectStore(PROFILE_CACHE_STORE).get(slug);
+                        rq.onsuccess = function () { resolve(rq.result || null); };
+                        rq.onerror = function () { resolve(null); };
+                    } catch (e) { resolve(null); }
+                });
+                if (!stored || stored.slug !== slug) return null;
+                if (stored.expiresAt && Date.parse(stored.expiresAt) <= Date.now()) return null;
+                const letter = tidyLetter(stored.letter);
+                const photos = sanitizeMemoryPhotos(stored.photos);
+                if (!letter && !photos.length) return null;
+                return { slug: slug, letter: letter, photos: photos, photoCount: photos.length, createdAt: stored.createdAt || null, expiresAt: stored.expiresAt || null };
+            } catch (e) { return null; }
+            finally { if (db) { try { db.close(); } catch (e) {} } }
+        }
+        async function writeCachedProfile(profile) {
+            let db = null;
+            try {
+                db = await openProfileCacheDb();
+                const clean = {
+                    slug: profile.slug, letter: tidyLetter(profile.letter),
+                    photos: sanitizeMemoryPhotos(profile.photos),
+                    createdAt: profile.createdAt || null, expiresAt: profile.expiresAt || null
+                };
+                await new Promise(function (resolve, reject) {
+                    try {
+                        const tx = db.transaction(PROFILE_CACHE_STORE, 'readwrite');
+                        tx.objectStore(PROFILE_CACHE_STORE).put(clean, profile.slug);
+                        tx.oncomplete = function () { resolve(); };
+                        tx.onerror = function () { reject(tx.error || new Error('IndexedDB write failed')); };
+                        tx.onabort = function () { reject(tx.error || new Error('IndexedDB write aborted')); };
+                    } catch (e) { reject(e); }
+                });
+            } catch (e) {}
+            finally { if (db) { try { db.close(); } catch (e) {} } }
+        }
+        async function fetchJsonWithTimeout(url, timeoutMs) {
+            const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs);
+            try {
+                const res = await fetch(url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+                if (!res.ok) {
+                    const err = new Error('HTTP ' + res.status);
+                    err.status = res.status;
+                    throw err;
+                }
+                // 定时器要覆盖到 res.json() 读完正文，避免只拿到响应头后正文卡住一直等。
+                return await res.json();
+            } finally {
+                clearTimeout(timer);
+            }
+        }
 
         // 开场动画状态：旋转光辉自下而上 → 粒子汇入成树 → 照片逐张挂上
         const INTRO = {
@@ -505,51 +618,203 @@ h1 { word-break: break-word; }
             });
         }
 
-        // 专属页：?to=<slug> 读取 friends/<slug>.json；失败时显示通用页面并提示。
+        // 专属页：?to=<slug>。
+        // NFC 打开提速：先用本机缓存立即显示；第一次打开时只拉取很小的元数据（信件文字），
+        // 信封立即打开，照片在后台下载并缓存到 IndexedDB，第二次打开几乎瞬间完成。
         if (FRIEND_SLUG) {
-            window.__xmasFriendReady = (async function loadFriendProfile() {
-                try {
-                    if (!FRIEND_SLUG_RE.test(FRIEND_SLUG)) throw new Error('专属标识格式不正确');
-                    const encoded = encodeURIComponent(FRIEND_SLUG);
-                    // 发布服务（Netlify）优先；同时保留本站 friends/ 与 main 分支 v2/friends/ 兼容旧链接。
-                    const sources = [];
-                    const apiBase = typeof profileApiBase === 'function' ? profileApiBase() : '';
-                    if (apiBase) {
-                        sources.push({ url: apiBase + '/api/profile?slug=' + encoded, timeout: 9000 });
+            window.__xmasFriendLoading = true;
+            let resolveFriendMeta, rejectFriendMeta, resolveFriendPhotos;
+            window.__xmasFriendReady = new Promise(function (resolve, reject) { resolveFriendMeta = resolve; rejectFriendMeta = reject; });
+            window.__xmasFriendPhotosReady = new Promise(function (resolve) { resolveFriendPhotos = resolve; });
+
+            (async function loadFriendProfile() {
+                const encoded = encodeURIComponent(FRIEND_SLUG);
+                let metaSettled = false;
+                let photosSettled = false;
+                let metaFromApi = false;
+
+                function applyLetterToUi(letter) {
+                    document.documentElement.classList.add('xmas-fixed-profile');
+                    if (letterInputEl) letterInputEl.value = letter;
+                    window.__xmasFriendLoading = false;
+                    const syncNow = function () { syncLetterToEnvelope(); };
+                    if (window.XmasSetLetter) syncNow();
+                    else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncNow, { once: true });
+                    else setTimeout(syncNow, 0);
+                }
+
+                function settleMeta(letter, photoCount, createdAt, expiresAt, fromApi) {
+                    if (metaSettled) return;
+                    metaSettled = true;
+                    if (fromApi) metaFromApi = true;
+                    const cleanLetter = tidyLetter(letter) || defaultLetterText();
+                    const existing = window.__xmasFriendProfile;
+                    let count = Number(photoCount);
+                    if (!Number.isFinite(count)) count = existing && existing.photos ? existing.photos.length : 0;
+                    count = Math.max(0, Math.min(XMAS_MAX_PHOTOS, count));
+                    const meta = {
+                        slug: FRIEND_SLUG, letter: cleanLetter, photoCount: count,
+                        createdAt: createdAt || null, expiresAt: expiresAt || null
+                    };
+                    window.__xmasFriendMeta = meta;
+                    window.__xmasFriendProfile = {
+                        slug: FRIEND_SLUG, letter: cleanLetter, photoCount: count,
+                        photos: existing && Array.isArray(existing.photos) ? existing.photos : [],
+                        createdAt: meta.createdAt, expiresAt: meta.expiresAt
+                    };
+                    applyLetterToUi(cleanLetter);
+                    writeCachedProfileMeta(meta);
+                    resolveFriendMeta(window.__xmasFriendProfile);
+                }
+
+                function settlePhotos(list, writeCache) {
+                    if (photosSettled) return;
+                    photosSettled = true;
+                    const clean = sanitizeMemoryPhotos(list).slice(0, XMAS_MAX_PHOTOS);
+                    if (window.__xmasFriendProfile) {
+                        window.__xmasFriendProfile.photos = clean;
+                        window.__xmasFriendProfile.photoCount = clean.length;
+                        writeCachedProfileMeta(window.__xmasFriendProfile);
+                        if (writeCache !== false && clean.length) {
+                            try { writeCachedProfile(window.__xmasFriendProfile); } catch (e) {}
+                        }
                     }
-                    sources.push(
+                    selectedPhotos = clean.slice();
+                    updateSetupPhotoUi();
+                    setMemoryNote('');
+                    resolveFriendPhotos(clean);
+                }
+
+                function failMeta(err) {
+                    if (metaSettled) return;
+                    metaSettled = true;
+                    window.__xmasFriendLoading = false;
+                    if (!photosSettled) { photosSettled = true; resolveFriendPhotos([]); }
+                    window.__xmasFriendProfileError = String(err && err.message ? err.message : err);
+                    if (window.XmasShowFriendError) window.XmasShowFriendError(FRIEND_SLUG);
+                    rejectFriendMeta(err);
+                }
+
+                function acceptFullData(data, useCache) {
+                    const letter = tidyLetter(data && data.letter);
+                    const photos = sanitizeMemoryPhotos(data && data.photos);
+                    if (!letter && !photos.length) throw new Error('专属内容为空');
+                    const createdAt = (data && data.createdAt) || null;
+                    const expiresAt = (data && data.expiresAt) || null;
+                    settleMeta(letter || defaultLetterText(), photos.length, createdAt, expiresAt, false);
+                    if (window.__xmasFriendProfile) {
+                        window.__xmasFriendProfile.createdAt = createdAt;
+                        window.__xmasFriendProfile.expiresAt = expiresAt;
+                    }
+                    settlePhotos(photos, useCache !== false);
+                }
+
+                function legacySources() {
+                    return [
                         { url: './friends/' + encoded + '.json?v=' + Date.now(), timeout: 12000 },
                         { url: 'https://cdn.jsdelivr.net/gh/swb20500816-debug/Christmas-Tree@main/v2/friends/' + encoded + '.json', timeout: 4000 },
                         { url: 'https://raw.githubusercontent.com/swb20500816-debug/Christmas-Tree/main/v2/friends/' + encoded + '.json', timeout: 4000 }
-                    );
+                    ];
+                }
+
+                async function fetchLegacyFull() {
+                    const sources = legacySources();
                     let lastErr = null;
                     for (const source of sources) {
-                        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                        const timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, source.timeout);
-                        try {
-                            const res = await fetch(source.url, { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
-                            clearTimeout(timer);
-                            if (!res.ok) { lastErr = new Error('HTTP ' + res.status); continue; }
-                            const data = await res.json();
-                            const letter = tidyLetter(data && data.letter);
-                            const photos = sanitizeMemoryPhotos(data && data.photos);
-                            if (!letter && !photos.length) { lastErr = new Error('专属内容为空'); continue; }
-                            const profile = { slug: FRIEND_SLUG, letter: letter || defaultLetterText(), photos: photos };
-                            window.__xmasFriendProfile = profile;
-                            document.documentElement.classList.add('xmas-fixed-profile');
-                            if (letterInputEl) letterInputEl.value = profile.letter;
-                            selectedPhotos = photos.slice();
-                            updateSetupPhotoUi();
-                            setMemoryNote('');
-                            syncLetterToEnvelope();
-                            return profile;
-                        } catch (e) { clearTimeout(timer); lastErr = e; }
+                        try { return await fetchJsonWithTimeout(source.url, source.timeout); }
+                        catch (e) { lastErr = e; }
                     }
                     throw lastErr || new Error('专属页加载失败');
+                }
+
+                async function loadFullFromApi(apiBase, retries) {
+                    const attempts = retries ? 2 : 1;
+                    let lastErr = null;
+                    for (let i = 0; i < attempts; i++) {
+                        try {
+                            const data = await fetchJsonWithTimeout(apiBase + '/api/profile?slug=' + encoded, 30000);
+                            if (data && data.metaOnly) throw new Error('专属内容为空');
+                            acceptFullData(data, true);
+                            return true;
+                        } catch (e) {
+                            lastErr = e;
+                            if (e && e.status === 404) break;
+                        }
+                    }
+                    if (lastErr) window.__xmasFriendProfileError = String(lastErr.message || lastErr);
+                    return false;
+                }
+
+                async function fetchPhotosInBackground(apiBase, fromApiMeta) {
+                    if (photosSettled) return;
+                    if (apiBase) {
+                        const ok = await loadFullFromApi(apiBase, fromApiMeta);
+                        if (ok || photosSettled) return;
+                        if (!fromApiMeta) {
+                            try { const legacy = await fetchLegacyFull(); acceptFullData(legacy, true); return; } catch (e) {}
+                        }
+                    } else {
+                        try { const legacy = await fetchLegacyFull(); acceptFullData(legacy, true); return; } catch (e) {}
+                    }
+                    // 照片加载失败也先让树/信件可继续使用；不删除已缓存的文字。
+                    settlePhotos([], false);
+                }
+
+                const cachedMeta = readCachedProfileMeta(FRIEND_SLUG);
+                if (cachedMeta) settleMeta(cachedMeta.letter, cachedMeta.photoCount, cachedMeta.createdAt, cachedMeta.expiresAt, false);
+
+                const fullCachePromise = readCachedProfile(FRIEND_SLUG);
+                fullCachePromise.then(function (full) {
+                    if (full) {
+                        if (!metaSettled) settleMeta(full.letter, full.photos.length, full.createdAt, full.expiresAt, false);
+                        settlePhotos(full.photos, false);
+                    } else if (cachedMeta) {
+                        // 已有文字缓存但没有照片缓存：后台补齐照片。
+                        fetchPhotosInBackground(profileApiBase(), false);
+                    }
+                });
+
+                if (cachedMeta) return;
+
+                try {
+                    const apiBase = profileApiBase();
+                    let metaData = null;
+                    let apiNotFound = false;
+                    if (apiBase) {
+                        // 只取信件文字的小响应；网络异常时重试一次，404 则按旧静态文件方式查找。
+                        for (let attempt = 0; attempt < 2 && !metaData; attempt++) {
+                            try {
+                                metaData = await fetchJsonWithTimeout(apiBase + '/api/profile?slug=' + encoded + '&meta=1', 8000);
+                            } catch (e) {
+                                if (e && e.status === 404) { apiNotFound = true; break; }
+                                metaData = null;
+                            }
+                        }
+                        if (metaData) {
+                            if (metaData.metaOnly) {
+                                const letter = tidyLetter(metaData.letter);
+                                const count = Number.isFinite(Number(metaData.photoCount)) ? Number(metaData.photoCount) : (Array.isArray(metaData.photos) ? metaData.photos.length : 0);
+                                if (!letter && !count) throw new Error('专属内容为空');
+                                settleMeta(letter || defaultLetterText(), count, metaData.createdAt, metaData.expiresAt, true);
+                                fetchPhotosInBackground(apiBase, true);
+                                return;
+                            }
+                            if (metaData.letter) { acceptFullData(metaData, true); return; }
+                            throw new Error('专属内容为空');
+                        }
+                        if (!apiNotFound) {
+                            // 元数据接口超时或网络异常时，再直接尝试一次完整内容（旧后端会忽略 meta 参数返回全文）；
+                            // 仍失败则只快速试一下本站 friends/ 静态文件，避免再等多个 CDN 超时。
+                            if (await loadFullFromApi(apiBase, false)) return;
+                            const localProfile = await fetchJsonWithTimeout('./friends/' + encoded + '.json?v=' + Date.now(), 4000);
+                            acceptFullData(localProfile, true);
+                            return;
+                        }
+                    }
+                    const legacy = await fetchLegacyFull();
+                    acceptFullData(legacy, true);
                 } catch (e) {
-                    window.__xmasFriendProfileError = String(e && e.message ? e.message : e);
-                    if (window.XmasShowFriendError) window.XmasShowFriendError(FRIEND_SLUG);
-                    return null;
+                    failMeta(e);
                 }
             })();
         }
@@ -662,6 +927,13 @@ h1 { word-break: break-word; }
             else if (window.activateInteraction) window.activateInteraction();
             if (selectedPhotos.length > 0 && window.addPhotosToRunningScene) {
                 window.addPhotosToRunningScene(selectedPhotos);
+            } else if (FRIEND_SLUG && window.__xmasFriendPhotosReady) {
+                // 照片还在后台下载时先开始开场动画，下载完成后再挂上树。
+                window.__xmasFriendPhotosReady.then(function () {
+                    if (started && selectedPhotos.length > 0 && window.addPhotosToRunningScene) {
+                        window.addPhotosToRunningScene(selectedPhotos);
+                    }
+                });
             }
             if (isCameraReady) {
                 const wrap = document.getElementById('webcam-wrapper');

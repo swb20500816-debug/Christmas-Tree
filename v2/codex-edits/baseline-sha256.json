@@ -1,0 +1,392 @@
+[
+  {
+    "path": "assets/all-i-want-for-christmas-is-you.mp3",
+    "bytes": 2899703,
+    "sha256": "1fb3dc605d7b29a8d1d82d21f7eeed6c113c423e8466510fbeedd8ade9eeccc6"
+  },
+  {
+    "path": "assets/last-christmas.mp3",
+    "bytes": 3228822,
+    "sha256": "f7a5a4e2ce66f50f414ccac796d32b021e3cac77530db4cd21071988757d2c71"
+  },
+  {
+    "path": "friends/README.md",
+    "bytes": 291,
+    "sha256": "012dbc8b4322af0de92f573016d50c072f05c39c44d7744f8e4f9d4e8d6d510b"
+  },
+  {
+    "path": "node_modules/.bin/esbuild",
+    "bytes": 4491,
+    "sha256": "491d7747f0773a95aff4ce48557b2cc913267ff39531895ea1d0c44a2607905d"
+  },
+  {
+    "path": "node_modules/.bin/esbuild.CMD",
+    "bytes": 918,
+    "sha256": "5fa4c146816f78be9d608953830258b1a47eb0bd12336b92d77c0ff8d6c29b9c"
+  },
+  {
+    "path": "node_modules/.bin/esbuild.ps1",
+    "bytes": 1799,
+    "sha256": "7924aeb3e55f8e1dbf404b1a2ac97a80f4382600b451d9c7f1bd3fc47817556d"
+  },
+  {
+    "path": "node_modules/.modules.yaml",
+    "bytes": 1554,
+    "sha256": "edee8eec853b5d042d0a2e4a0b45840f960c02d5cce90fd8f8e570075df62231"
+  },
+  {
+    "path": "node_modules/.pnpm-workspace-state-v1.json",
+    "bytes": 837,
+    "sha256": "121835fd3d59ea489424626fab6ca6e3d0b524f22335514076ab119596a50187"
+  },
+  {
+    "path": "node_modules/.pnpm/@esbuild+win32-x64@0.28.2/node_modules/@esbuild/win32-x64/esbuild.exe",
+    "bytes": 11694592,
+    "sha256": "c7bee37877d0aa6a046e52783fa0a2cf1a9ce5579d68bb3083bda99d4bff18ef"
+  },
+  {
+    "path": "node_modules/.pnpm/@esbuild+win32-x64@0.28.2/node_modules/@esbuild/win32-x64/package.json",
+    "bytes": 374,
+    "sha256": "89382df45735edcd917c492a810ab514920fa07d36c653cdc122bdfd8f526964"
+  },
+  {
+    "path": "node_modules/.pnpm/@esbuild+win32-x64@0.28.2/node_modules/@esbuild/win32-x64/README.md",
+    "bytes": 143,
+    "sha256": "29cf512fa580b72392176bf694933ae0decaf18116fdeee917511b445411ce16"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/bin/esbuild",
+    "bytes": 9350,
+    "sha256": "183d6ead2dbc3af51aec767d5395f86fe54fbbc2d2aa8e54feb4e31d76a62f7e"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/install.js",
+    "bytes": 11773,
+    "sha256": "612294e278914443bdcf81cb17f54afec34dbdd2ebd999a6ee187912320cc315"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.d.ts",
+    "bytes": 23551,
+    "sha256": "e078310f23f0ccfa28a6ac81b5fad81f27150e921f92ab6e648caab42e2d9a14"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/lib/main.js",
+    "bytes": 97463,
+    "sha256": "61ec0ba144ff93f4bf0e96ad6fab6f430ede0aa13e27ace8063ed63ba416b3cd"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/LICENSE.md",
+    "bytes": 1069,
+    "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/node_modules/.bin/esbuild",
+    "bytes": 4257,
+    "sha256": "bdf83554ea9443380dccd8b705676717b758d39c6f61612db04f1e54e225ec36"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/node_modules/.bin/esbuild.CMD",
+    "bytes": 840,
+    "sha256": "0154dc4aed99e62c050f3ad6827bf762b3c4d50be404bb3b2003ed98b8f45c80"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/node_modules/.bin/esbuild.ps1",
+    "bytes": 1643,
+    "sha256": "7808853c5a769237e912496a6937f1f27140ecc0a0d04fecab189ce3b67b7c75"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/package.json",
+    "bytes": 3980,
+    "sha256": "9d0bc453f4e791553c4cc2298ba023b409241fd9801e494741666eb0f6051490"
+  },
+  {
+    "path": "node_modules/.pnpm/esbuild@0.28.2/node_modules/esbuild/README.md",
+    "bytes": 175,
+    "sha256": "6d481cd60ec3c679e5e395f547ab4221147f35642894f6b95a8df38fd25c87bd"
+  },
+  {
+    "path": "node_modules/.pnpm/lock.yaml",
+    "bytes": 8542,
+    "sha256": "d5b901396cb4e334eeb7d25a9f047ff2291d5a4fbf8cd5823d4952512a7e9d8e"
+  },
+  {
+    "path": "package.json",
+    "bytes": 173,
+    "sha256": "79bedb0a34fad95f986ed1f906c50430315d6d38b942bd2478dc37f4d7937062"
+  },
+  {
+    "path": "pnpm-lock.yaml",
+    "bytes": 8542,
+    "sha256": "d5b901396cb4e334eeb7d25a9f047ff2291d5a4fbf8cd5823d4952512a7e9d8e"
+  },
+  {
+    "path": "public/.nojekyll",
+    "bytes": 1,
+    "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+  },
+  {
+    "path": "public/app.9bfff4056c.js",
+    "bytes": 597537,
+    "sha256": "9bfff4056c5bef30ccf60cb0fe91e4a4016dcf1e2dfe905fe72f420faa278dfb"
+  },
+  {
+    "path": "public/assets/all-i-want-for-christmas-is-you.mp3",
+    "bytes": 2899703,
+    "sha256": "1fb3dc605d7b29a8d1d82d21f7eeed6c113c423e8466510fbeedd8ade9eeccc6"
+  },
+  {
+    "path": "public/assets/last-christmas.mp3",
+    "bytes": 3228822,
+    "sha256": "f7a5a4e2ce66f50f414ccac796d32b021e3cac77530db4cd21071988757d2c71"
+  },
+  {
+    "path": "public/friends/README.md",
+    "bytes": 291,
+    "sha256": "012dbc8b4322af0de92f573016d50c072f05c39c44d7744f8e4f9d4e8d6d510b"
+  },
+  {
+    "path": "public/index.html",
+    "bytes": 171820,
+    "sha256": "b113504ad732fbc06d41836a052df1fcd87b41154a8c354a57835de22082417b"
+  },
+  {
+    "path": "public/licenses/starlit-LICENSE",
+    "bytes": 11358,
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "path": "public/licenses/starlit-NOTICE",
+    "bytes": 2105,
+    "sha256": "64b470d3d21598df8babd0200a33b6cffb84a4279939fe9dee83939c9cb41155"
+  },
+  {
+    "path": "public/licenses/starlit-README.md",
+    "bytes": 5188,
+    "sha256": "5aa5c704b7088e4aa18794db6c9bf6e64de3a81a1b505d2bd31680f2fe8a4c61"
+  },
+  {
+    "path": "public/licenses/three-LICENSE",
+    "bytes": 1081,
+    "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"
+  },
+  {
+    "path": "public/sw.js",
+    "bytes": 1534,
+    "sha256": "82bc5e467ba699ae39c3166ca64dc0256976ffae40f68fa0a2c9242e380421cb"
+  },
+  {
+    "path": "public/vendor/fonts/cinzel.woff2",
+    "bytes": 25904,
+    "sha256": "09941fb1c169c38fd414536b37690057fc01b3117a5c63dd6571186540c8f370"
+  },
+  {
+    "path": "public/vendor/hand_landmarker.task",
+    "bytes": 7819105,
+    "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+  },
+  {
+    "path": "public/vendor/mediapipe/vision_bundle.mjs",
+    "bytes": 881037,
+    "sha256": "a229ff5bd4b6cf330e87b3ce63b84610767c5521d365b9b4a2cadb011f885b0c"
+  },
+  {
+    "path": "public/vendor/mediapipe/wasm/vision_wasm_internal.js",
+    "bytes": 205745,
+    "sha256": "6a73602a14484297690e69d716e683341b62a5fde8f5debde78de2651cb69bbe"
+  },
+  {
+    "path": "public/vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+    "bytes": 8689767,
+    "sha256": "3431f70071f3980bf13e638551e9bb333335223e35542ee768db06501f7a26f2"
+  },
+  {
+    "path": "public/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js",
+    "bytes": 205752,
+    "sha256": "ece9ac1f41b93340b08682514ca291431ff7084c858caf6455e65b0c6c3eb717"
+  },
+  {
+    "path": "public/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
+    "bytes": 8554370,
+    "sha256": "4d54739714db6b3d0fbdd0608c2824c4ccceaaf279aa4ba160f2eab2663b30f2"
+  },
+  {
+    "path": "README.md",
+    "bytes": 29924,
+    "sha256": "2cbcfe8925c5e7d85a38774892d0fb548d9499034e1c6e054bef8a35f0630471"
+  },
+  {
+    "path": "scripts/build.mjs",
+    "bytes": 14701,
+    "sha256": "c78c2e7042607988a5a07fd54e32c4300d0554ae74ba0f47809ce12cd1443fab"
+  },
+  {
+    "path": "src/envelope.css",
+    "bytes": 18735,
+    "sha256": "5ed512b6acd4faa81cefe5ab6a8afe9960ceb06448da3117878b8314d227ec9b"
+  },
+  {
+    "path": "src/envelope.html",
+    "bytes": 3061,
+    "sha256": "09728b3c52933138c55bf2e7f33d57a36fa28e4655e2386336ffe5680d6ca3f0"
+  },
+  {
+    "path": "src/envelope.js",
+    "bytes": 9260,
+    "sha256": "5b27c26255d59facdf8dc9bdbd2b6a9628a6c5be456fb4f7d82feb7ba7a4b719"
+  },
+  {
+    "path": "src/letter.json",
+    "bytes": 656,
+    "sha256": "e32729a389a7e72d306cdd66c5436f874c1b7f54cd125eae709fa750c10946c2"
+  },
+  {
+    "path": "src/page.html",
+    "bytes": 205662,
+    "sha256": "c1d82e9c5e18e69818bbd9b59fc0f2d4507711b1c35dab06f220a65640969422"
+  },
+  {
+    "path": "src/ui-polish.css",
+    "bytes": 38070,
+    "sha256": "ee783036a786f108d9d6be7c3798084406dddfc893a712172d0d24866860d4cb"
+  },
+  {
+    "path": "src/ui-polish.js",
+    "bytes": 17606,
+    "sha256": "71c64f30972db2ac9e44fd445f66e7dd41f4407a9defadab3af19606279cda67"
+  },
+  {
+    "path": "src/v2.css",
+    "bytes": 19161,
+    "sha256": "5cfd4ad9228c82ef43987abb293f3e8f6677321ae1e18a456f9fe06e98ba4644"
+  },
+  {
+    "path": "src/v2.html",
+    "bytes": 11410,
+    "sha256": "0cce8d8c9a53f42943ec999b4ae6992412f41b3646a1840b2102aa0186d51068"
+  },
+  {
+    "path": "src/v2.js",
+    "bytes": 32309,
+    "sha256": "4459ad3bd18e3585e5cef5c3258c3946d00feb497f5d10f8e33e3d34d2f83520"
+  },
+  {
+    "path": "upstream/dream-gold.html",
+    "bytes": 79290,
+    "sha256": "c68ee5ff8fb18b23bd2d6ecfde3419b62d4e34718cde0015a7bb5aaae920c950"
+  },
+  {
+    "path": "upstream/LICENSE",
+    "bytes": 11358,
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+  },
+  {
+    "path": "upstream/NOTICE",
+    "bytes": 2105,
+    "sha256": "64b470d3d21598df8babd0200a33b6cffb84a4279939fe9dee83939c9cb41155"
+  },
+  {
+    "path": "upstream/UPSTREAM-README.md",
+    "bytes": 5188,
+    "sha256": "5aa5c704b7088e4aa18794db6c9bf6e64de3a81a1b505d2bd31680f2fe8a4c61"
+  },
+  {
+    "path": "upstream/vendor/fonts/cinzel.woff2",
+    "bytes": 25904,
+    "sha256": "09941fb1c169c38fd414536b37690057fc01b3117a5c63dd6571186540c8f370"
+  },
+  {
+    "path": "upstream/vendor/hand_landmarker.task",
+    "bytes": 7819105,
+    "sha256": "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
+  },
+  {
+    "path": "upstream/vendor/mediapipe/vision_bundle.mjs",
+    "bytes": 881037,
+    "sha256": "a229ff5bd4b6cf330e87b3ce63b84610767c5521d365b9b4a2cadb011f885b0c"
+  },
+  {
+    "path": "upstream/vendor/mediapipe/wasm/vision_wasm_internal.js",
+    "bytes": 205745,
+    "sha256": "6a73602a14484297690e69d716e683341b62a5fde8f5debde78de2651cb69bbe"
+  },
+  {
+    "path": "upstream/vendor/mediapipe/wasm/vision_wasm_internal.wasm",
+    "bytes": 8689767,
+    "sha256": "3431f70071f3980bf13e638551e9bb333335223e35542ee768db06501f7a26f2"
+  },
+  {
+    "path": "upstream/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.js",
+    "bytes": 205752,
+    "sha256": "ece9ac1f41b93340b08682514ca291431ff7084c858caf6455e65b0c6c3eb717"
+  },
+  {
+    "path": "upstream/vendor/mediapipe/wasm/vision_wasm_nosimd_internal.wasm",
+    "bytes": 8554370,
+    "sha256": "4d54739714db6b3d0fbdd0608c2824c4ccceaaf279aa4ba160f2eab2663b30f2"
+  },
+  {
+    "path": "upstream/vendor/three/addons/environments/RoomEnvironment.js",
+    "bytes": 3756,
+    "sha256": "d50987ec4e49eb15da60739dc37c403652acc07763461e52d9cc404f53fbd98d"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/EffectComposer.js",
+    "bytes": 4672,
+    "sha256": "da7470c684dd8ccd1e485362765c96225ca943ae79d29788d4fe2bb8a6a09969"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/MaskPass.js",
+    "bytes": 2231,
+    "sha256": "328cf7db0da5d9be83ffe39d54b01d5ac1fddf108cc98182ddbb056f5c8b537f"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/OutputPass.js",
+    "bytes": 2419,
+    "sha256": "3c8b58b9367aa628f4534455ba60e704f1cd7f1b8d4bf38a53c19f338080d93c"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/Pass.js",
+    "bytes": 1727,
+    "sha256": "8c942b4bef0a01c3bdecbf7dfff3ca054c6360a35a9679800bef984e5729bb81"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/RenderPass.js",
+    "bytes": 1936,
+    "sha256": "9d4e92e077796421cc99089d646e490a4fe7e7c6bfec56da292943140bc586c8"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/ShaderPass.js",
+    "bytes": 1597,
+    "sha256": "5a1b64b970336054ca5e72cfa8066198240b7f67aa027095dc8a32b4104844c2"
+  },
+  {
+    "path": "upstream/vendor/three/addons/postprocessing/UnrealBloomPass.js",
+    "bytes": 12427,
+    "sha256": "d7bd483f735c3eba7c001a1a30877cceba217995f1592fd0349c2deda6ef5a8a"
+  },
+  {
+    "path": "upstream/vendor/three/addons/shaders/CopyShader.js",
+    "bytes": 571,
+    "sha256": "4e3346db194db56a596cd074e9bdb39fb5eb52040c333e0d29dc4eb1324d3b1d"
+  },
+  {
+    "path": "upstream/vendor/three/addons/shaders/LuminosityHighPassShader.js",
+    "bytes": 1213,
+    "sha256": "497d6a3fa9a56ccf59372f79ebc6fb46e44caf26d6c9ae13b78a77520eb2a994"
+  },
+  {
+    "path": "upstream/vendor/three/addons/shaders/OutputShader.js",
+    "bytes": 1393,
+    "sha256": "53a52e430c27bc36ceaab8ae90a2b4af7b02672d7ee4b29d6ba3c28e09c92c2a"
+  },
+  {
+    "path": "upstream/vendor/three/core/three.module.js",
+    "bytes": 1272972,
+    "sha256": "76dea8151bc9352aef3528b4262e249b2604f62543828328db978d060d61a495"
+  },
+  {
+    "path": "upstream/vendor/three/LICENSE",
+    "bytes": 1081,
+    "sha256": "852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"
+  }
+]
