@@ -44,4 +44,13 @@
 - 在线地址：`https://xmas-preview-swb-20261224.netlify.app`；管理页：`https://app.netlify.com/projects/xmas-preview-swb-20261224`；本次不可变部署地址与时间见 `deploy/deployment.json`。
 - 在线验收：首页 HTTP 200、`app.3399497c87.js` HTTP 200、`sw.js` HTTP 200 并含版本、MediaPipe WASM HTTP 200 (`application/wasm`)；线上浏览器实测默认树形正常，底部「聚拢／照片／更多」完整显示在 Netlify 徽章上方，不再被其遮挡；现有后端接口仍响应，未写入测试发布数据。
 - GitHub 上传：独立分支 `codex/optimized-preview-20261224`，提交 `32b3d8e` 及后续 Netlify 徽章避让提交；路径保持在 `v2/codex-edits/`，没有改写 DeepSeek 原始 `v2/`。
+
+## 2026-12-24：新增无平台徽章的 GitHub Pages 预览
+
+- 原因：Netlify Free 强制徽章虽然不再遮挡控件，但仍会出现在右下角；用户需要与 DSH 分享的 `github.io` 相同类型的干净预览。
+- 新仓库：`swb20500816-debug/Christmas-Tree-Codex-Preview`，公开仓库，不改动原 `Christmas-Tree` 的 `main` 或 `gh-pages`。
+- 发布内容：本次修改版 `codex-edits/xmas-v2/public/` 的 18 个构建文件，放在新仓库 `main` 根目录并提交 `bdbfbadd907b563ba44909ce77b42e29f4ee5e7f`。
+- GitHub Pages：从 `main` 根目录发布，`.nojekyll` 已包含；最终地址 `https://swb20500816-debug.github.io/Christmas-Tree-Codex-Preview/`。
+- 在线验收：首页 HTTP 200、字节数 184,668，加载 `app.3399497c87.js`（600,205 字节）；`sw.js` HTTP 200，MediaPipe WASM 返回 `application/wasm`，手势模型可访问；线上浏览器已看到信封首屏且页面没有 Netlify 注入徽章。
+- Netlify 保留为备用预览；日常预览优先使用 GitHub Pages 地址。
 - 说明：Netlify 直传包是已构建的 `public/`，未上传源码、测试或 `node_modules`；`netlify.toml` 供以后连接 Git 自动构建时使用。

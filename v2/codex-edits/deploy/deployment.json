@@ -6,5 +6,12 @@
   "account_name": "swb20500816-debug’s team",
   "deploy_id": "6b2d1ab4ffc46282ffcde3fd",
   "deploy_url": "https://6b2d1ab4ffc46282ffcde3fd--xmas-preview-swb-20261224.netlify.app",
-  "deployed_at": "2026-12-24T13:14:38Z"
+  "deployed_at": "2026-12-24T13:14:38Z",
+  "github_pages": {
+    "repository": "https://github.com/swb20500816-debug/Christmas-Tree-Codex-Preview",
+    "site_url": "https://swb20500816-debug.github.io/Christmas-Tree-Codex-Preview/",
+    "branch": "main",
+    "commit": "bdbfbadd907b563ba44909ce77b42e29f4ee5e7f",
+    "published_at": "2026-12-24T13:26:56Z"
+  }
 }
