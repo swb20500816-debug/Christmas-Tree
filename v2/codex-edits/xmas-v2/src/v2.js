@@ -222,16 +222,15 @@
   var friendSlug = document.getElementById('xmas-friend-slug');
   var friendLetter = document.getElementById('xmas-friend-letter');
   var friendNote = document.getElementById('xmas-friend-photos-note');
-  var friendLink = document.getElementById('xmas-friend-link');
   var friendExportBtn = document.getElementById('xmas-friend-export');
   var friendPublishBtn = document.getElementById('xmas-friend-publish');
-  var friendPublished = document.getElementById('xmas-friend-published');
-  var friendCopyBtn = document.getElementById('xmas-friend-copy');
-  var friendNfcBtn = document.getElementById('xmas-friend-nfc');
   var friendCancelBtn = document.getElementById('xmas-friend-cancel');
-  var homeLink = document.getElementById('xmas-home-link');
-  var homeCopyBtn = document.getElementById('xmas-home-copy');
-  var homeNfcBtn = document.getElementById('xmas-home-nfc');
+  var friendFormView = document.getElementById('xmas-friend-form-view');
+  var friendSuccessView = document.getElementById('xmas-friend-success-view');
+  var friendFinalLink = document.getElementById('xmas-friend-final-link');
+  var friendSuccessCopy = document.getElementById('xmas-friend-success-copy');
+  var friendSuccessNfc = document.getElementById('xmas-friend-success-nfc');
+  var friendModalTitle = document.getElementById('xmas-friend-title');
   var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
   var publishedSlug = '';
   function profileApiBase() {
@@ -248,16 +247,10 @@
     if (!FRIEND_SLUG_RE.test(slug)) return '';
     return new URL('./?to=' + encodeURIComponent(slug), location.href).href;
   }
-  function homeLinkUrl() {
-    return new URL('./', location.href).href;
-  }
   function updateFriendLinkPreview() {
     var url = friendLinkUrl();
-    if (friendLink) friendLink.textContent = url || '—';
-    if (homeLink) homeLink.textContent = homeLinkUrl();
     if (publishedSlug && friendSlugValue() !== publishedSlug) {
       publishedSlug = '';
-      if (friendPublished) friendPublished.hidden = true;
     }
     return url;
   }
@@ -269,6 +262,19 @@
     if (mm.length < 2) mm = '0' + mm;
     if (dd.length < 2) dd = '0' + dd;
     return 'friend-' + String(d.getFullYear()).slice(2) + mm + dd + '-' + Math.random().toString(36).slice(2, 6);
+  }
+  function showFriendFormView() {
+    if (friendFormView) friendFormView.hidden = false;
+    if (friendSuccessView) friendSuccessView.hidden = true;
+    if (friendModalTitle) friendModalTitle.textContent = '制作朋友专属页';
+  }
+  function showFriendSuccessView(slug) {
+    publishedSlug = slug || friendSlugValue();
+    var url = friendLinkUrl();
+    if (friendFinalLink) friendFinalLink.textContent = url || '—';
+    if (friendFormView) friendFormView.hidden = true;
+    if (friendSuccessView) friendSuccessView.hidden = false;
+    if (friendModalTitle) friendModalTitle.textContent = '朋友专属页已制作完成';
   }
   function openFriendModal() {
     if (window.__xmasFriendProfile) return;
@@ -286,8 +292,14 @@
         : '当前树上没有照片：可以只导出文字信件；想要带照片的专属页，请先关闭本窗，点底部「＋ 照片」挂好照片后再导出。';
     }
     updateFriendLinkPreview();
+    var completed = !!(publishedSlug && friendSlugValue() === publishedSlug && friendSuccessView);
+    if (completed) showFriendSuccessView(publishedSlug);
+    else showFriendFormView();
     friendModal.hidden = false;
-    setTimeout(function () { if (friendSlug) friendSlug.focus(); }, 60);
+    setTimeout(function () {
+      if (completed && friendSuccessCopy) friendSuccessCopy.focus();
+      else if (friendSlug) friendSlug.focus();
+    }, 60);
   }
   function closeFriendModal() {
     if (friendModal) friendModal.hidden = true;
@@ -361,13 +373,8 @@
       });
       var data = await res.json().catch(function () { return null; });
       if (res.ok && data && data.ok) {
-        publishedSlug = slug;
-        if (friendPublished) {
-          friendPublished.textContent = '已发布「' + slug + '」，内容保留 365 天。现在可以复制专属链接或写入 NFC 发给朋友。';
-          friendPublished.hidden = false;
-        }
-        updateFriendLinkPreview();
-        notify('已发布！复制专属链接或写入 NFC 发给朋友');
+        showFriendSuccessView(slug);
+        notify('专属页已制作完成，可复制链接或写入 NFC');
         return;
       }
       var msg = data && data.message ? data.message : '';
@@ -392,16 +399,13 @@
   if (friendModal) {
     friendModal.addEventListener('click', function (e) { if (e.target === friendModal) closeFriendModal(); });
   }
-  if (friendCopyBtn) {
-    friendCopyBtn.addEventListener('click', function () {
+  if (friendSuccessCopy) {
+    friendSuccessCopy.addEventListener('click', function () {
       var link = friendLinkUrl();
       if (!link) { toast('专属标识只能用英文、数字、短横线，且以英文或数字开头'); return; }
-      copyLink(link, '专属链接已复制；请先确认已点「发布并生成链接」');
+      copyLink(link, '朋友专属链接已复制');
     });
   }
-  if (homeCopyBtn) homeCopyBtn.addEventListener('click', function () {
-    copyLink(homeLinkUrl(), '通用主页链接已复制');
-  });
   function copyLink(link, okMessage) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(link).then(function () { toast(okMessage); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
@@ -440,11 +444,8 @@
       restore();
     }
   }
-  if (friendNfcBtn) friendNfcBtn.addEventListener('click', function () {
-    writeNfcLink(friendLinkUrl(), friendNfcBtn);
-  });
-  if (homeNfcBtn) homeNfcBtn.addEventListener('click', function () {
-    writeNfcLink(homeLinkUrl(), homeNfcBtn);
+  if (friendSuccessNfc) friendSuccessNfc.addEventListener('click', function () {
+    writeNfcLink(friendLinkUrl(), friendSuccessNfc);
   });
 
   // 直接分享给朋友：生成一个通用页面入口 HTML，可在微信里作为文件发给好友。

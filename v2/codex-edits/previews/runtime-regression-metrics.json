@@ -144,5 +144,23 @@
     "buttonDisabled": false,
     "buttonText": "发布并生成链接",
     "toast": "内容约 5.5 MB，超过 5.5 MB 发布上限；请减少照片或换更小的图片"
+  },
+  "publishSuccess": {
+    "successVisible": true,
+    "formHidden": true,
+    "title": "朋友专属页已制作完成",
+    "completedLink": "http://127.0.0.1:53651/?to=preview-timeout-test",
+    "linkClickableCard": true,
+    "nfcBelowLink": true,
+    "nfcText": "写入 NFC",
+    "visibleButtons": [
+      "×",
+      "xmas-friend-success-copy",
+      "xmas-friend-success-nfc"
+    ],
+    "nfcRecord": {
+      "recordType": "url",
+      "data": "http://127.0.0.1:53651/?to=preview-timeout-test"
+    }
   }
 }

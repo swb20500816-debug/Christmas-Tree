@@ -334,6 +334,32 @@ async function runRuntimeChecks(cdp) {
     await until(() => !publishBtn.disabled && document.getElementById('xmas-toast').textContent.includes('5.5 MB'), 100, 80);
     out.publishOversize = { fetchesBefore: fetchesBeforeOversize, fetchesAfter: publishFetches, buttonDisabled: publishBtn.disabled, buttonText: publishBtn.textContent, toast: document.getElementById('xmas-toast').textContent };
     window.XmasPhotosForTransfer = transferBeforeOversize;
+
+    // Successful publish collapses the creation form to one completed link + NFC below it.
+    window.fetch = async function () { return { ok: true, status: 200, json: async function () { return { ok: true }; } }; };
+    window.__xmasPublishTimeoutMs = 2000;
+    publishBtn.click();
+    const successView = document.getElementById('xmas-friend-success-view');
+    await until(() => !successView.hidden, 120, 80);
+    const modalRoot = document.getElementById('xmas-friend-modal');
+    const visibleButtons = Array.from(modalRoot.querySelectorAll('button')).filter((b) => b.getClientRects().length > 0).map((b) => b.id || b.textContent.trim());
+    const completedLinkText = document.getElementById('xmas-friend-final-link').textContent;
+    class MockNfc { write(payload) { window.__previewNfcPayload = payload; return Promise.resolve(); } }
+    const nativeNfc = window.NDEFReader;
+    window.NDEFReader = MockNfc;
+    const successNfc = document.getElementById('xmas-friend-success-nfc');
+    successNfc.click();
+    await until(() => !!window.__previewNfcPayload, 40, 50);
+    out.publishSuccess = {
+      successVisible: !successView.hidden, formHidden: document.getElementById('xmas-friend-form-view').hidden,
+      title: document.getElementById('xmas-friend-title').textContent, completedLink: completedLinkText,
+      linkClickableCard: document.getElementById('xmas-friend-success-copy').tagName === 'BUTTON',
+      nfcBelowLink: !!(successNfc.compareDocumentPosition(document.getElementById('xmas-friend-success-copy')) & Node.DOCUMENT_POSITION_PRECEDING),
+      nfcText: successNfc.textContent, visibleButtons: visibleButtons,
+      nfcRecord: window.__previewNfcPayload && window.__previewNfcPayload.records && window.__previewNfcPayload.records[0],
+    };
+    if (nativeNfc === undefined) delete window.NDEFReader; else window.NDEFReader = nativeNfc;
+    delete window.__previewNfcPayload;
     window.fetch = realFetch;
     document.getElementById('xmas-friend-cancel').click();
     return out;
@@ -530,6 +556,7 @@ if (runtime) {
     ['music preload policy', runtime.music.beforePreloads.includes('1') && runtime.music.offPreloads.length === 0 && runtime.music.slowPreloads.length === 0],
     ['publish timeout', runtime.publishTimeout.fetches === 1 && !runtime.publishTimeout.buttonDisabled && runtime.publishTimeout.buttonText.includes('发布') && runtime.publishTimeout.toast.includes('超时') && runtime.publishTimeout.toastIsError],
     ['publish oversize preflight', runtime.publishOversize.fetchesBefore === runtime.publishOversize.fetchesAfter && !runtime.publishOversize.buttonDisabled && runtime.publishOversize.toast.includes('5.5 MB')],
+    ['completed friend share view', runtime.publishSuccess.successVisible && runtime.publishSuccess.formHidden && runtime.publishSuccess.title.includes('制作完成') && runtime.publishSuccess.completedLink.includes('?to=preview-timeout-test') && runtime.publishSuccess.linkClickableCard && runtime.publishSuccess.nfcBelowLink && runtime.publishSuccess.nfcText.includes('写入 NFC') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-copy') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-nfc') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-publish') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-export') && runtime.publishSuccess.nfcRecord && runtime.publishSuccess.nfcRecord.recordType === 'url' && runtime.publishSuccess.nfcRecord.data === runtime.publishSuccess.completedLink],
   ];
   const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
   if (failed.length) throw new Error('Runtime regression checks failed: ' + failed.join(', '));

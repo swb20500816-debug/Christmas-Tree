@@ -65,25 +65,33 @@
 <div id="xmas-friend-modal" hidden>
   <div class="xmas-modal-card xmas-friend-card" role="dialog" aria-modal="true" aria-labelledby="xmas-friend-title">
     <h2 id="xmas-friend-title">制作朋友专属页</h2>
-    <p class="xmas-friend-help">固定信件和照片给朋友；发布后朋友打开只能看不能改。内容公开可访问，请勿放敏感照片。</p>
-    <p class="xmas-friend-warn" role="note"><strong>发布后任何拿到链接的人都能查看</strong>；已发布标识不能覆盖，需要修改请换标识重新发布。</p>
-    <label for="xmas-friend-slug">专属标识（英文 / 数字 / 短横线）</label>
-    <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
-    <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
-    <textarea id="xmas-friend-letter" class="xmas-letter-edit" rows="5" maxlength="800" placeholder="写下想对朋友说的话…"></textarea>
-    <p class="xmas-friend-note" id="xmas-friend-photos-note"></p>
-    <p class="xmas-friend-published" id="xmas-friend-published" hidden></p>
-    <ol class="xmas-friend-steps">
-      <li>填好标识与正文，点「发布并生成链接」；发布后把专属链接写入 NFC 或发给朋友。</li>
-      <li>如需备份，点「导出 JSON 备份」；专属标识不能重复发布，换标识即可制作另一封。</li>
-    </ol>
-    <p class="xmas-friend-help xmas-friend-nfc-hint">「写入 NFC」需安卓 Chrome / Edge；其他手机复制链接后用 NFC 工具写入。</p>
-    <p class="xmas-friend-link-row"><span>专属链接：</span><code id="xmas-friend-link">—</code><button type="button" id="xmas-friend-copy">复制</button><button type="button" id="xmas-friend-nfc">写入 NFC</button></p>
-    <p class="xmas-friend-link-row"><span>通用主页链接（每个朋友各自填写，内容只存各自手机）：</span><code id="xmas-home-link">—</code><button type="button" id="xmas-home-copy">复制</button><button type="button" id="xmas-home-nfc">写入 NFC</button></p>
-    <div class="xmas-modal-actions">
-      <button type="button" id="xmas-friend-cancel">关闭</button>
-      <button type="button" id="xmas-friend-export">导出 JSON 备份</button>
-      <button type="button" id="xmas-friend-publish" class="xmas-primary">发布并生成链接</button>
+    <div id="xmas-friend-form-view">
+      <p class="xmas-friend-help">固定信件和照片给朋友；发布后朋友打开只能看不能改。内容公开可访问，请勿放敏感照片。</p>
+      <p class="xmas-friend-warn" role="note"><strong>发布后任何拿到链接的人都能查看</strong>；已发布标识不能覆盖，需要修改请换标识重新发布。</p>
+      <label for="xmas-friend-slug">专属标识（英文 / 数字 / 短横线）</label>
+      <input id="xmas-friend-slug" type="text" maxlength="40" placeholder="例如 xiaomei" autocomplete="off">
+      <label for="xmas-friend-letter">信纸正文（最多 800 字）</label>
+      <textarea id="xmas-friend-letter" class="xmas-letter-edit" rows="5" maxlength="800" placeholder="写下想对朋友说的话…"></textarea>
+      <p class="xmas-friend-note" id="xmas-friend-photos-note"></p>
+      <ol class="xmas-friend-steps">
+        <li>填好标识与正文，点「发布并生成链接」；完成后这里只保留专属链接和 NFC 写入。</li>
+        <li>如需本地留档，可先点「导出 JSON 备份」；已发布标识不能覆盖。</li>
+      </ol>
+      <div class="xmas-modal-actions">
+        <button type="button" id="xmas-friend-cancel">关闭</button>
+        <button type="button" id="xmas-friend-export">导出 JSON 备份</button>
+        <button type="button" id="xmas-friend-publish" class="xmas-primary">发布并生成链接</button>
+      </div>
+    </div>
+    <div id="xmas-friend-success-view" class="xmas-friend-success" hidden>
+      <div class="xmas-friend-success-mark" aria-hidden="true">✓</div>
+      <p class="xmas-friend-success-note">已经制作完成，点击链接即可复制，或者写入 NFC 标签。</p>
+      <button type="button" id="xmas-friend-success-copy" class="xmas-friend-final-link" aria-label="复制朋友专属链接" title="点击复制专属链接">
+        <span>专属链接 · 点击复制</span>
+        <code id="xmas-friend-final-link">—</code>
+      </button>
+      <button type="button" id="xmas-friend-success-nfc" class="xmas-friend-final-nfc">写入 NFC</button>
+      <p class="xmas-friend-nfc-hint">写入 NFC 需安卓 Chrome / Edge；其他手机可先复制上面的链接。</p>
     </div>
   </div>
 </div>
