@@ -1,0 +1,517 @@
+// Isolated browser check for the mobile hand-gesture preview.
+// Uses Edge/Chromium's fake camera with generated portrait and landscape Y4M clips.
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer, get as httpGet } from 'node:http';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const editsDir = resolve(here, '..');
+const projectDir = join(editsDir, 'xmas-v2');
+const publicDir = join(projectDir, 'public');
+const previewDir = join(editsDir, 'previews');
+const tmpDir = join(editsDir, '.test-tmp');
+const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+
+mkdirSync(previewDir, { recursive: true });
+mkdirSync(tmpDir, { recursive: true });
+
+const sleep = (ms) => new Promise((resolveTimer) => setTimeout(resolveTimer, ms));
+
+function fetchJson(url) {
+  return new Promise((resolveJson, reject) => {
+    const req = httpGet(url, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => { try { resolveJson(JSON.parse(body)); } catch (error) { reject(error); } });
+    });
+    req.on('error', reject);
+    req.setTimeout(1000, () => req.destroy(new Error('request timeout')));
+  });
+}
+
+function yuvFromRgb(r, g, b) {
+  return [
+    Math.round(16 + 0.257 * r + 0.504 * g + 0.098 * b),
+    Math.round(128 - 0.148 * r - 0.291 * g + 0.439 * b),
+    Math.round(128 + 0.439 * r - 0.368 * g - 0.071 * b),
+  ].map((v) => Math.max(0, Math.min(255, v)));
+}
+
+function makeFakeCameraY4m(file, width, height) {
+  const frames = 3;
+  const chunks = [Buffer.from(`YUV4MPEG2 W${width} H${height} F10:1 Ip A1:1 C420jpeg\n`)];
+  const pixels = new Uint8Array(width * height * 3);
+  for (let frame = 0; frame < frames; frame++) {
+    // A warm room backdrop with a grid and a circular calibration target. The circle
+    // makes horizontal/vertical stretching obvious in the saved screenshots.
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const nx = x / width, ny = y / height;
+        let r = 15 + 24 * ny + 5 * frame, g = 34 + 32 * (1 - ny), b = 39 + 30 * (1 - ny);
+        const grid = (Math.round(x) % Math.max(24, Math.round(width / 10)) === 0) ||
+          (Math.round(y) % Math.max(24, Math.round(height / 14)) === 0);
+        if (grid) { r += 24; g += 28; b += 24; }
+        const cx = width * 0.5, cy = height * 0.48;
+        const dx = x - cx, dy = y - cy;
+        const radius = Math.min(width, height) * 0.24;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius) {
+          const edge = dist > radius - Math.max(7, radius * 0.075);
+          if (edge) { r = 255; g = 221; b = 150; }
+          else {
+            const light = 1 - dist / radius * 0.25;
+            r = 242 * light; g = 177 * light; b = 132 * light;
+          }
+        }
+        // Crosshair through the circle.
+        if ((Math.abs(dx) < 1.2 && Math.abs(dy) < radius * 1.3) ||
+            (Math.abs(dy) < 1.2 && Math.abs(dx) < radius * 1.3)) {
+          r = 255; g = 241; b = 202;
+        }
+        const p = (y * width + x) * 3;
+        pixels[p] = Math.max(0, Math.min(255, r));
+        pixels[p + 1] = Math.max(0, Math.min(255, g));
+        pixels[p + 2] = Math.max(0, Math.min(255, b));
+      }
+    }
+    const yPlane = Buffer.alloc(width * height);
+    const uPlane = Buffer.alloc(Math.ceil(width / 2) * Math.ceil(height / 2));
+    const vPlane = Buffer.alloc(uPlane.length);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const p = (y * width + x) * 3;
+        yPlane[y * width + x] = yuvFromRgb(pixels[p], pixels[p + 1], pixels[p + 2])[0];
+      }
+    }
+    for (let y = 0; y < height; y += 2) {
+      for (let x = 0; x < width; x += 2) {
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let oy = 0; oy < 2 && y + oy < height; oy++) for (let ox = 0; ox < 2 && x + ox < width; ox++) {
+          const p = ((y + oy) * width + x + ox) * 3;
+          r += pixels[p]; g += pixels[p + 1]; b += pixels[p + 2]; n++;
+        }
+        const [, u, v] = yuvFromRgb(r / n, g / n, b / n);
+        const ci = Math.floor(y / 2) * Math.ceil(width / 2) + Math.floor(x / 2);
+        uPlane[ci] = u; vPlane[ci] = v;
+      }
+    }
+    chunks.push(Buffer.from('FRAME\n'), yPlane, uPlane, vPlane);
+  }
+  writeFileSync(file, Buffer.concat(chunks));
+}
+
+const mime = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml', '.png': 'image/png',
+};
+function startStaticServer() {
+  return new Promise((resolveServer, reject) => {
+    const server = createServer((req, res) => {
+      try {
+        const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+        const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+        const file = normalize(join(publicDir, relative));
+        if (!file.startsWith(publicDir + sep) || !existsSync(file) || !statSync(file).isFile()) {
+          res.writeHead(404); res.end('not found'); return;
+        }
+        res.writeHead(200, {
+          'Content-Type': mime[extname(file).toLowerCase()] || 'application/octet-stream',
+          'Cache-Control': 'no-store',
+        });
+        res.end(readFileSync(file));
+      } catch (error) { res.writeHead(500); res.end(String(error)); }
+    });
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolveServer(server));
+  });
+}
+
+class Cdp {
+  constructor(url) { this.url = url; this.id = 0; this.pending = new Map(); }
+  connect() {
+    return new Promise((resolveOpen, reject) => {
+      this.ws = new WebSocket(this.url);
+      this.ws.onopen = () => resolveOpen();
+      this.ws.onerror = (event) => reject(new Error('CDP WebSocket error: ' + (event.message || 'unknown')));
+      this.ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        if (!msg.id) return;
+        const pending = this.pending.get(msg.id);
+        if (!pending) return;
+        this.pending.delete(msg.id);
+        if (msg.error) pending.reject(new Error(msg.error.message)); else pending.resolve(msg.result);
+      };
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolveSend, reject) => {
+      this.pending.set(id, { resolve: resolveSend, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async value(expression) {
+    const out = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (out.exceptionDetails) throw new Error(out.exceptionDetails.exception?.description || out.exceptionDetails.text);
+    return out.result.value;
+  }
+  close() { try { this.ws.close(); } catch {} }
+}
+
+async function waitForDebugger(profile) {
+  let lastError = null;
+  for (let i = 0; i < 100; i++) {
+    const portFile = join(profile, 'DevToolsActivePort');
+    if (!existsSync(portFile)) { await sleep(150); continue; }
+    const port = Number(readFileSync(portFile, 'utf8').split(/\r?\n/)[0]);
+    try {
+      const list = await fetchJson(`http://127.0.0.1:${port}/json/list`);
+      const page = list.find((item) => item.type === 'page');
+      if (page) return page.webSocketDebuggerUrl;
+      lastError = new Error('No page target yet: ' + JSON.stringify(list.map((item) => item.type)));
+    } catch (error) { lastError = error; }
+    await sleep(150);
+  }
+  throw new Error('Edge DevTools endpoint did not become ready: ' + (lastError && lastError.message));
+}
+
+async function runRuntimeChecks(cdp) {
+  return await cdp.value(`(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const until = async (fn, limit = 160, step = 100) => {
+      for (let i = 0; i < limit; i++) { if (fn()) return true; await wait(step); }
+      return false;
+    };
+    const out = {};
+    const cameraButton = () => document.querySelector('#xmas-menu [data-xmas-action="camera"]');
+
+    // Camera off/on lifecycle through the real menu action.
+    out.cameraBefore = { ready: window.__xmasCamReady(), state: window.__xmasCameraState(), menuText: cameraButton().textContent };
+    cameraButton().click();
+    await wait(380);
+    const video = document.getElementById('webcam');
+    out.cameraClosed = {
+      ready: window.__xmasCamReady(), state: window.__xmasCameraState(), model: window.__xmasDiag().model,
+      videoSrcNull: video.srcObject === null, wrapperOpacity: getComputedStyle(document.getElementById('webcam-wrapper')).opacity,
+      menuText: cameraButton().textContent,
+    };
+    cameraButton().click();
+    await until(() => window.__xmasCamReady(), 220, 100);
+    await wait(250);
+    const closeGuide = document.getElementById('xmas-gesture-close');
+    if (closeGuide) closeGuide.click();
+    out.cameraReopened = { ready: window.__xmasCamReady(), state: window.__xmasCameraState(), model: window.__xmasDiag().model, menuText: cameraButton().textContent };
+
+    // New photo pipeline: File -> ImageBitmap/OffscreenCanvas -> JPEG Blobs + runtime object URLs.
+    const sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = 1200; sourceCanvas.height = 1600;
+    const sourceCtx = sourceCanvas.getContext('2d');
+    const gradient = sourceCtx.createLinearGradient(0, 0, 1200, 1600);
+    gradient.addColorStop(0, '#f3c37b'); gradient.addColorStop(0.5, '#a64d79'); gradient.addColorStop(1, '#174b63');
+    sourceCtx.fillStyle = gradient; sourceCtx.fillRect(0, 0, 1200, 1600);
+    sourceCtx.fillStyle = '#fff4d6'; sourceCtx.beginPath(); sourceCtx.arc(600, 720, 330, 0, Math.PI * 2); sourceCtx.fill();
+    const sourceBlob = await new Promise((resolve) => sourceCanvas.toBlob(resolve, 'image/png'));
+    const file = new File([sourceBlob], 'portrait-source.png', { type: 'image/png' });
+    const prepared = await window.XmasPreparePhoto(file);
+    out.prepared = {
+      aspect: prepared.aspect, blobType: prepared.blob.type, blobSize: prepared.blob.size,
+      hdBlobType: prepared.hdBlob && prepared.hdBlob.type, hdBlobSize: prepared.hdBlob && prepared.hdBlob.size,
+      srcObjectUrl: typeof prepared.src === 'string' && prepared.src.startsWith('blob:'),
+      hdObjectUrl: typeof prepared.hd === 'string' && prepared.hd.startsWith('blob:'),
+      srcIsDataUrl: typeof prepared.src === 'string' && prepared.src.startsWith('data:'),
+    };
+
+    const added = window.addPhotosToRunningScene([prepared, prepared]);
+    const saveFirst = await window.XmasSyncMemoryPhotos();
+    const rawStored = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('xmas-v2-memory', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const get = db.transaction('photos', 'readonly').objectStore('photos').get('last');
+        get.onerror = () => { db.close(); reject(get.error); };
+        get.onsuccess = () => { const value = get.result || []; db.close(); resolve(value); };
+      };
+    });
+    const memoryCopy = await window.__xmasMemoryGet();
+    const transferPhotos = await window.XmasPhotosForTransfer();
+    out.storage = {
+      added, saveOk: !!(saveFirst && saveFirst.ok), sceneCount: window.__xmasPhotoCount(),
+      badge: document.getElementById('xmas-photo').getAttribute('data-photo-count'),
+      storedCount: rawStored.length, storedKeys: rawStored[0] ? Object.keys(rawStored[0]).sort() : [],
+      storedBlob: !!(rawStored[0] && rawStored[0].blob instanceof Blob), storedHdBlob: !!(rawStored[0] && rawStored[0].hdBlob instanceof Blob),
+      storedHasDataUrlField: !!(rawStored[0] && Object.prototype.hasOwnProperty.call(rawStored[0], 'src')),
+      restoredBlob: !!(memoryCopy.photos[0] && memoryCopy.photos[0].blob instanceof Blob), restoredObjectUrl: !!(memoryCopy.photos[0] && memoryCopy.photos[0].src.startsWith('blob:')),
+      transferCount: transferPhotos.length, transferIsJpegDataUrl: !!(transferPhotos[0] && transferPhotos[0].src.startsWith('data:image/jpeg;base64,')),
+    };
+    const legacyHdDataUrl = await blobToDataUrl(prepared.hdBlob);
+    const legacyHydrated = await hydrateStoredPhotos([{ src: transferPhotos[0].src, hd: legacyHdDataUrl, aspect: prepared.aspect }]);
+    const legacySerialized = await serializePhotosForStorage(legacyHydrated);
+    out.legacyMigration = {
+      runtimeObjectUrl: !!(legacyHydrated[0] && legacyHydrated[0].src.startsWith('blob:')),
+      lowBlob: !!(legacyHydrated[0] && legacyHydrated[0].blob instanceof Blob),
+      hdBlob: !!(legacyHydrated[0] && legacyHydrated[0].hdBlob instanceof Blob),
+      writesBinaryBlobs: !!(legacySerialized[0] && legacySerialized[0].blob instanceof Blob && legacySerialized[0].hdBlob instanceof Blob && !Object.prototype.hasOwnProperty.call(legacySerialized[0], 'src')),
+    };
+
+    // Simulate a full browser quota, verify visible error/retry entry, then restore native IDB and retry.
+    const idbProto = IDBObjectStore.prototype;
+    const nativePut = idbProto.put;
+    let failed;
+    try {
+      idbProto.put = function () { throw new DOMException('Storage quota exceeded', 'QuotaExceededError'); };
+      failed = await window.XmasSyncMemoryPhotos();
+    } finally { idbProto.put = nativePut; }
+    const retry = document.getElementById('xmas-retry-memory');
+    out.quotaFailure = {
+      ok: failed && failed.ok, errorName: failed && failed.error && failed.error.name,
+      message: window.__xmasMemorySaveError, retryVisible: !!retry && !retry.hidden,
+      toast: document.getElementById('xmas-toast').textContent, toastIsError: document.getElementById('xmas-toast').classList.contains('u-toast-error'),
+    };
+    retry.click();
+    await until(() => window.__xmasMemorySaveError === '' && retry.hidden, 50, 80);
+    out.retry = { errorCleared: window.__xmasMemorySaveError === '', hidden: retry.hidden, toast: document.getElementById('xmas-toast').textContent };
+
+    // Focus HUD must update when pinch advances to the next photo while mode stays FOCUS.
+    const firePinch = (base) => { for (let i = 0; i < 3; i++) window.__xmasGestureHandle('FOCUS', base + i * 20); };
+    window.__xmasGestureReset(); firePinch(performance.now() + 10000); await wait(60);
+    const hud = document.getElementById('u-focus-hud');
+    const hudIndex = hud.querySelector('.u-focus-index');
+    out.hud = { first: hudIndex.textContent, firstVisible: hud.classList.contains('show'), firstMode: window.__xmasGetMode() };
+    window.__xmasGestureReset(); firePinch(performance.now() + 20000); await wait(60);
+    out.hud.second = hudIndex.textContent; out.hud.secondVisible = hud.classList.contains('show');
+    window.__xmasSetShape('tree'); await wait(40);
+    out.hud.hiddenAfterExit = !hud.classList.contains('show');
+
+    // Save-Data: normal connection preloads next track; turning music off clears it; turning on under Save-Data does not preload next.
+    const connection = window.__testConnection;
+    const musicBefore = window.__xmasMusicState();
+    connection.saveData = true; connection.effectiveType = '2g';
+    const enabledAfterOff = window.XmasMusicToggle();
+    const musicOff = window.__xmasMusicState();
+    const enabledAfterOn = window.XmasMusicToggle();
+    await wait(80);
+    const musicOnSlow = window.__xmasMusicState();
+    connection.saveData = false; connection.effectiveType = '4g';
+    out.music = { beforePreloads: musicBefore.preloads.slice(), enabledAfterOff, offPreloads: musicOff.preloads.slice(), enabledAfterOn, slowPreloads: musicOnSlow.preloads.slice() };
+
+    // Publish timeout + button recovery via a hanging fetch that rejects only when AbortController fires.
+    document.querySelector('#xmas-menu [data-xmas-action="friend-export"]').click();
+    await wait(80);
+    const slugInput = document.getElementById('xmas-friend-slug');
+    const publishBtn = document.getElementById('xmas-friend-publish');
+    slugInput.value = 'preview-timeout-test'; slugInput.dispatchEvent(new Event('input', { bubbles: true }));
+    const realFetch = window.fetch.bind(window);
+    let publishFetches = 0;
+    window.fetch = function (url, options) {
+      if (String(url).includes('/api/publish')) {
+        publishFetches++;
+        return new Promise((resolve, reject) => {
+          if (options && options.signal) options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        });
+      }
+      return realFetch(url, options);
+    };
+    window.__xmasPublishTimeoutMs = 160;
+    publishBtn.click();
+    await until(() => publishFetches > 0 && !publishBtn.disabled, 80, 80);
+    out.publishTimeout = { fetches: publishFetches, buttonDisabled: publishBtn.disabled, buttonText: publishBtn.textContent, toast: document.getElementById('xmas-toast').textContent, toastIsError: document.getElementById('xmas-toast').classList.contains('u-toast-error') };
+
+    // Oversize preflight must reject locally without issuing another network request.
+    const transferBeforeOversize = window.XmasPhotosForTransfer;
+    window.XmasPhotosForTransfer = async () => [{ src: 'data:image/jpeg;base64,' + 'A'.repeat(5500001), aspect: 1 }];
+    const fetchesBeforeOversize = publishFetches;
+    publishBtn.click();
+    await until(() => !publishBtn.disabled && document.getElementById('xmas-toast').textContent.includes('5.5 MB'), 100, 80);
+    out.publishOversize = { fetchesBefore: fetchesBeforeOversize, fetchesAfter: publishFetches, buttonDisabled: publishBtn.disabled, buttonText: publishBtn.textContent, toast: document.getElementById('xmas-toast').textContent };
+    window.XmasPhotosForTransfer = transferBeforeOversize;
+    window.fetch = realFetch;
+    document.getElementById('xmas-friend-cancel').click();
+    return out;
+  })()`);
+}
+
+async function runEnvelopeCheck(cdp, webPort) {
+  await cdp.send('Page.navigate', { url: `http://127.0.0.1:${webPort}/?intro=0&sw=0` });
+  return await cdp.value(`(async () => {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    for (let i = 0; i < 200; i++) {
+      if (window.__xmasEnvelopeReady && document.documentElement.classList.contains('xmas-envelope-locked')) break;
+      await wait(100);
+    }
+    const dock = document.getElementById('xmas-dock');
+    const canvas = document.getElementById('canvas-container');
+    const layers = document.getElementById('ui-layer');
+    const locked = {
+      envelopeLocked: document.documentElement.classList.contains('xmas-envelope-locked'),
+      dockInert: dock.inert === true, canvasInert: canvas.inert === true, uiInert: layers.inert === true,
+      inertCount: document.querySelectorAll('[data-xmas-inert]').length,
+    };
+    const skip = document.querySelector('[data-envelope-skip]');
+    skip.click();
+    for (let i = 0; i < 40; i++) {
+      if (!document.documentElement.classList.contains('xmas-envelope-locked') && !dock.inert) break;
+      await wait(100);
+    }
+    await wait(120);
+    return {
+      locked,
+      released: {
+        envelopeHidden: document.getElementById('xmas-envelope').hidden,
+        lockClassRemoved: !document.documentElement.classList.contains('xmas-envelope-locked'),
+        dockInert: dock.inert === true, canvasInert: canvas.inert === true, uiInert: layers.inert === true,
+        inertCount: document.querySelectorAll('[data-xmas-inert]').length,
+        setupVisible: getComputedStyle(document.getElementById('setup-screen')).display !== 'none',
+        sceneStarted: document.documentElement.classList.contains('xmas-started'),
+      },
+    };
+  })()`);
+}
+
+async function inspectCase({ name, width, height, runtime = false, envelope = false }) {
+  const y4m = join(tmpDir, `${name}.y4m`);
+  makeFakeCameraY4m(y4m, width, height);
+  const server = await startStaticServer();
+  const webPort = server.address().port;
+  const profile = join(tmpDir, `profile-${name}`);
+  rmSync(profile, { recursive: true, force: true });
+  mkdirSync(profile, { recursive: true });
+  const browser = spawn(edge, [
+    '--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    '--disable-background-networking', '--disable-sync', '--disable-component-update', '--mute-audio',
+    '--hide-scrollbars', '--disable-gpu', '--no-sandbox',
+    '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+    `--use-file-for-fake-video-capture=${y4m}`, '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`, 'about:blank',
+  ], { stdio: 'ignore', windowsHide: true });
+  let cdp;
+  try {
+    const wsUrl = await waitForDebugger(profile);
+    cdp = new Cdp(wsUrl);
+    await cdp.connect();
+    await cdp.send('Runtime.enable');
+    await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
+      screenWidth: 390, screenHeight: 844,
+    });
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await cdp.send('Network.setUserAgentOverride', {
+      userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+    });
+    // Some phone cameras ignore landscape size hints and return a portrait frame.
+    // The fake-device capture would otherwise rescale it to the app's 320x240 hint,
+    // so the test asks the same fake camera for its native frame dimensions.
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+      const media = navigator.mediaDevices;
+      if (!media || !media.getUserMedia) return;
+      const original = media.getUserMedia.bind(media);
+      media.getUserMedia = (constraints) => original({ video: true, audio: false });
+      const testConnection = { saveData: false, effectiveType: '4g' };
+      try { Object.defineProperty(navigator, 'connection', { configurable: true, get: () => testConnection }); window.__testConnection = testConnection; } catch (e) {}
+    })();` });
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${webPort}/?demo=1&intro=0` });
+    const booted = await cdp.value(`(async () => {
+      for (let i = 0; i < 240; i++) {
+        if (typeof window.__xmasEnableCamera === 'function' && typeof window.initMediaPipeModule === 'function' && document.readyState === 'complete') return true;
+        await new Promise(r => setTimeout(r, 100));
+      }
+      return { url: location.href, ready: document.readyState, enable: typeof window.__xmasEnableCamera, init: typeof window.initMediaPipeModule };
+    })()`);
+    if (booted !== true) throw new Error('Page did not boot: ' + JSON.stringify(booted));
+    const camera = await cdp.value(`(async () => {
+      try {
+        await window.__xmasEnableCamera();
+        const wrap = document.getElementById('webcam-wrapper');
+        if (wrap) wrap.style.opacity = '0.78';
+        return { ok: window.__xmasCamReady(), diag: window.__xmasDiag() };
+      } catch (error) { return { ok: false, error: String(error && error.stack || error) }; }
+    })()`);
+    if (!camera.ok) throw new Error('Camera did not initialize: ' + JSON.stringify(camera));
+    let metrics;
+    for (let i = 0; i < 120; i++) {
+      metrics = await cdp.value(`(() => {
+        const video = document.getElementById('webcam');
+        const canvas = document.getElementById('webcam-preview');
+        const wrap = document.getElementById('webcam-wrapper');
+        const vr = video.getBoundingClientRect(), cr = canvas.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+        const perf = window.__xmasPerf ? window.__xmasPerf() : {};
+        return {
+          videoPixels: [video.videoWidth, video.videoHeight], videoReady: video.readyState,
+          sourceAspect: video.videoWidth / video.videoHeight,
+          wrapperCss: [+(wr.width).toFixed(2), +(wr.height).toFixed(2)], wrapperInner: [wrap.clientWidth, wrap.clientHeight],
+          canvasCss: [+(cr.width).toFixed(2), +(cr.height).toFixed(2)], canvasPixels: [canvas.width, canvas.height],
+          canvasAspect: cr.width / cr.height, opacity: getComputedStyle(wrap).opacity,
+          previewDrawn: perf.previewDrawn || 0, diag: window.__xmasDiag(),
+        };
+      })()`);
+      if (metrics.videoReady >= 2 && metrics.previewDrawn >= 8 && metrics.diag.model.includes('就绪')) break;
+      await sleep(150);
+    }
+    if (!(metrics.videoReady >= 2 && metrics.previewDrawn >= 8)) throw new Error('Preview did not render: ' + JSON.stringify(metrics));
+    await sleep(450);
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    const screenshotPath = join(previewDir, `${name}-mobile.png`);
+    writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+    const result = {
+      case: name, viewport: '390x844 @2x', input: `${width}x${height}`,
+      videoPixels: metrics.videoPixels, canvasPixels: metrics.canvasPixels,
+      wrapperInnerCss: metrics.wrapperInner, canvasCss: metrics.canvasCss,
+      sourceAspect: +metrics.sourceAspect.toFixed(4), displayedAspect: +metrics.canvasAspect.toFixed(4),
+      aspectErrorPercent: +(Math.abs(metrics.canvasAspect / metrics.sourceAspect - 1) * 100).toFixed(2),
+      previewDrawn: metrics.previewDrawn, model: metrics.diag.model, screenshot: screenshotPath,
+    };
+    if (runtime) result.runtime = await runRuntimeChecks(cdp);
+    if (envelope) result.envelope = await runEnvelopeCheck(cdp, webPort);
+    return result;
+  } finally {
+    if (cdp) cdp.close();
+    try { spawnSync('taskkill', ['/PID', String(browser.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+    try { browser.kill(); } catch {}
+    await new Promise((resolveClose) => { if (browser.exitCode !== null) resolveClose(); else { browser.once('exit', resolveClose); setTimeout(resolveClose, 1500); } });
+    server.close();
+  }
+}
+
+if (!existsSync(edge)) throw new Error('Microsoft Edge is required at ' + edge);
+if (!existsSync(join(publicDir, 'index.html'))) throw new Error('Run pnpm build in the isolated working copy first');
+const results = [];
+results.push(await inspectCase({ name: 'portrait-9x16', width: 360, height: 640, runtime: true }));
+results.push(await inspectCase({ name: 'landscape-16x9', width: 640, height: 360, envelope: true }));
+writeFileSync(join(previewDir, 'webcam-preview-metrics.json'), JSON.stringify(results, null, 2) + '\n');
+console.log(JSON.stringify(results, null, 2));
+for (const result of results) if (result.aspectErrorPercent > 1.5) throw new Error(`${result.case} aspect error ${result.aspectErrorPercent}% exceeds tolerance`);
+const runtime = results.find((result) => result.runtime)?.runtime;
+const envelope = results.find((result) => result.envelope)?.envelope;
+if (envelope) {
+  const locked = envelope.locked, released = envelope.released;
+  if (!(locked.envelopeLocked && locked.dockInert && locked.canvasInert && locked.uiInert && locked.inertCount >= 3 && released.envelopeHidden && released.lockClassRemoved && !released.dockInert && !released.canvasInert && !released.uiInert && released.inertCount === 0 && (released.setupVisible || released.sceneStarted))) {
+    throw new Error('Envelope inert/lifecycle check failed: ' + JSON.stringify(envelope));
+  }
+}
+if (runtime) {
+  writeFileSync(join(previewDir, 'runtime-regression-metrics.json'), JSON.stringify(runtime, null, 2) + '\n');
+  const checks = [
+    ['camera closed', runtime.cameraClosed.ready === false && runtime.cameraClosed.state.tracks.length === 0 && runtime.cameraClosed.videoSrcNull && runtime.cameraClosed.wrapperOpacity === '0' && runtime.cameraClosed.menuText.includes('开启')],
+    ['camera reopened', runtime.cameraReopened.ready === true && runtime.cameraReopened.state.tracks.some((track) => track.kind === 'video' && track.readyState === 'live') && runtime.cameraReopened.menuText.includes('关闭')],
+    ['async Blob encoding', runtime.prepared.blobType === 'image/jpeg' && runtime.prepared.hdBlobType === 'image/jpeg' && runtime.prepared.srcObjectUrl && runtime.prepared.hdObjectUrl && !runtime.prepared.srcIsDataUrl],
+    ['Blob IndexedDB storage', runtime.storage.added === 2 && runtime.storage.saveOk && runtime.storage.storedCount === 2 && runtime.storage.storedBlob && runtime.storage.storedHdBlob && !runtime.storage.storedHasDataUrlField],
+    ['restore and transfer', runtime.storage.restoredBlob && runtime.storage.restoredObjectUrl && runtime.storage.transferCount === 2 && runtime.storage.transferIsJpegDataUrl],
+    ['legacy data URL migration', runtime.legacyMigration.runtimeObjectUrl && runtime.legacyMigration.lowBlob && runtime.legacyMigration.hdBlob && runtime.legacyMigration.writesBinaryBlobs],
+    ['event-driven badge', runtime.storage.badge === '2'],
+    ['quota error surfaced', runtime.quotaFailure.ok === false && runtime.quotaFailure.errorName === 'QuotaExceededError' && runtime.quotaFailure.retryVisible && runtime.quotaFailure.toastIsError],
+    ['retry save', runtime.retry.errorCleared && runtime.retry.hidden],
+    ['focus HUD', runtime.hud.first === '第 1 / 2 张' && runtime.hud.firstVisible && runtime.hud.second === '第 2 / 2 张' && runtime.hud.secondVisible && runtime.hud.hiddenAfterExit],
+    ['music preload policy', runtime.music.beforePreloads.includes('1') && runtime.music.offPreloads.length === 0 && runtime.music.slowPreloads.length === 0],
+    ['publish timeout', runtime.publishTimeout.fetches === 1 && !runtime.publishTimeout.buttonDisabled && runtime.publishTimeout.buttonText.includes('发布') && runtime.publishTimeout.toast.includes('超时') && runtime.publishTimeout.toastIsError],
+    ['publish oversize preflight', runtime.publishOversize.fetchesBefore === runtime.publishOversize.fetchesAfter && !runtime.publishOversize.buttonDisabled && runtime.publishOversize.toast.includes('5.5 MB')],
+  ];
+  const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
+  if (failed.length) throw new Error('Runtime regression checks failed: ' + failed.join(', '));
+}
+rmSync(tmpDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });

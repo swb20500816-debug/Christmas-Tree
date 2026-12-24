@@ -10,3 +10,37 @@
 - 验证：2026-12-24 12:21:41 UTC 已把原项目最新内容同步到工作副本；原目录与工作副本各 59 个项目文件（均不含依赖和隔离区）逐文件 SHA-256 一致。该快照记录在 `snapshot-sha256.json`。
 
 后续功能改动将按时间追加在这里，并列出修改的原始文件路径。
+
+## 2026-12-24：手机端手势摄像头预览适配
+
+- 对应原始文件：`src/page.html`、`src/v2.css`。所有源码修改只发生在 `codex-edits/xmas-v2/`。
+- 问题原因：预览画布固定 160×120，外层窗口也固定为横向小矩形；手机竖屏摄像头帧会被横向压缩成扁画面。
+- 修改 `src/page.html`：根据 `video.videoWidth / video.videoHeight` 动态布局；监听 `loadedmetadata`、`resize`、`orientationchange`；画布按设备 DPR（最高 2×）重采样；居中裁切兜底避免任何尺寸下拉伸；骨架线和提示文字按实际 CSS 像素绘制；窄竖屏自动缩小提示字，并用精简手势标签避免截断。
+- 修改 `src/v2.css`：手机端预览最大 104×132 CSS 像素、桌面端最大 100×100 CSS 像素，按摄像头方向呈现竖窗或横窗；手机预览下移到标题下方，避免遮挡“Merry Christmas”。
+- 构建产物：在副本重新执行 `pnpm build`，更新 `public/index.html`、模块包 `public/app.864e2631ca.js`（替换旧哈希文件）及 `public/sw.js`。
+- 验证脚本：`codex-edits/tests/verify-webcam-preview.mjs`。使用无头 Edge 的假摄像头，在 390×844、DPR 2×、安卓 UA 下实际启动 MediaPipe 手势初始化和预览绘制。
+- 验证结果：`360×640` 竖屏输入显示为 `74.25×132` CSS，输入和显示宽高比均为 `0.5625`，误差 `0%`；`640×360` 横屏输入显示为 `104×58.5` CSS，宽高比均为 `1.7778`，误差 `0%`；模型均为“GPU 就绪”，预览已连续绘制，标题未被遮挡。
+- 最终截图：`codex-edits/previews/portrait-9x16-mobile.png`、`codex-edits/previews/landscape-16x9-mobile.png`；原始测量值在 `codex-edits/previews/webcam-preview-metrics.json`。
+- 限制：这是浏览器假摄像头与实际 MediaPipe 初始化验证；合成画面用于检查几何比例，不等同于在实体手机上用真实手掌完成全部手势动作。
+- 代码审查：已完成，见 `codex-edits/REVIEW.md`；除上述预览修复外，审查建议尚未修改到产品代码。
+
+## 2026-12-24：落实全部代码审查优化并发布 Netlify 预览
+
+- 范围：只修改 `codex-edits/xmas-v2/` 及 `codex-edits/` 下的验证/部署附件；DeepSeek 原目录仍未被 Codex 写入。
+- 照片编码：新增 `src/photo-pipeline.js`，由 `scripts/build.mjs` 独立注入。使用 `createImageBitmap` 解码、`OffscreenCanvas.convertToBlob` 异步编码 JPEG，不支持时回退 DOM Canvas `toBlob`；每张处理完更新 `XmasProgress` 百分比，异常时在 `finally` 释放处理中状态。
+- 照片存储：`src/page.html` 的 IndexedDB 新格式保存 `{blob, hdBlob, aspect}` 二进制 Blob，运行态使用受跟踪的 Object URL；旧 data URL 读取时自动转为 Blob，下次保存按新格式迁移。发布/导出仍按服务端协议临时转换为 JPEG data URL，不改变 Netlify 后端接口。
+- 保存可靠性：IndexedDB 写入不再吞错，返回 `{ok,error}`；配额不足或失败时显示错误提示和「更多 → 重试保存本机记录」，重试成功后自动隐藏入口并提示已恢复。
+- 摄像头生命周期：菜单开启后显示「关闭摄像头手势」，关闭会停止所有视频轨道、暂停视频、释放 MediaPipe 模型、清空预览并重置识别状态；页面隐藏时暂停轨道帧，重新可见时恢复，`pagehide` 时彻底释放；再次开启不会累积视频监听器。
+- 发布可靠性：`src/v2.js` 的发布流程改用 `AbortController`，默认 45 秒超时；准备、发布、超时、失败均通过 `finally` 恢复按钮。发送前按后端上限 5,500,000 字节预检，超限时不发网络请求并提示减少照片。
+- 聚焦 HUD：场景新增 `xmas:focuschange` 事件，进入聚焦、在 FOCUS 内切换下一张、退出时携带真实 `index/total/visible`；`src/ui-polish.js` 只消费该事件，不再固定显示第 1 张。
+- 音乐流量：正常网络继续预载下一首；`saveData` 或 `slow-2g/2g` 时跳过首帧预载及下一首预载，真正播放当前曲目时才加载；关闭音乐时调用 `clearPreloadedDefaults` 取消待播预载。
+- UI 清理：`syncPhotoBadge` 的 400ms 定时轮询改为 `xmas:photoschange` 事件驱动；`clearPreloadedDefaults` 已被复用；高清纹理缓存命中时移动到 Map 末尾，淘汰逻辑与 LRU 注释一致。
+- 信封背景：`src/envelope.js` 改为对真实的 7 个背景/界面层设置 `inert` 与 `aria-hidden`，关闭后全部解除；`?demo=1` 不再错误锁住主界面；`src/envelope.css` 移除不存在的 `xmas-tree` 选择器。
+- 工程化：`package.json` 增加 `test` 命令；`tests/verify-webcam-preview.mjs` 扩展为真实浏览器回归套件；新增 `netlify.toml`（publish=`public`、build=`pnpm build`、SW 不缓存）。
+- 构建验证：`pnpm build` 通过；`public/index.html` 184,209 字节，模块包 `public/app.3399497c87.js` 600,205 字节，`public/sw.js` 1,534 字节，共 18 个发布文件。
+- 自动回归：`pnpm test` 退出码 0。9:16 / 16:9 预览比例误差均 0%，MediaPipe 模型就绪；13 项运行时检查通过：摄像头关闭/重开、异步 Blob 编码、Blob 与高清 Blob 入库、恢复与发布格式转换、旧 data URL 迁移、事件驱动角标、模拟配额失败提示、重试保存、HUD 第 1/2 → 第 2/2、音乐关闭清预载与省流量不预载、发布超时按钮恢复、超限预检零网络请求。
+- 信封回归：正常入口锁定时有 7 个 inert 层，跳过信封后锁定类移除、inert 数量为 0、场景正常启动。结果见 `previews/webcam-preview-metrics.json` 和 `previews/runtime-regression-metrics.json`。
+- Netlify 预览：新建独立站点 `xmas-preview-swb-20261224`，没有覆盖已有后端站点 `xmas-friends-swb-iqvd`。最终生产部署 ID `6b2d178a2b64ffb7060ced13`，状态 `ready`。
+- 在线地址：`https://xmas-preview-swb-20261224.netlify.app`；管理页：`https://app.netlify.com/projects/xmas-preview-swb-20261224`；本次不可变部署地址与时间见 `deploy/deployment.json`。
+- 在线验收：首页 HTTP 200 且字节数 184,209、`app.3399497c87.js` HTTP 200、`sw.js` HTTP 200 并含版本、MediaPipe WASM HTTP 200 (`application/wasm`)；现有后端接口仍响应，未写入测试发布数据。
+- 说明：Netlify 直传包是已构建的 `public/`，未上传源码、测试或 `node_modules`；`netlify.toml` 供以后连接 Git 自动构建时使用。

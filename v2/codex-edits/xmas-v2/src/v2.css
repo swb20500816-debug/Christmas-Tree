@@ -60,6 +60,7 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
   -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
 }
 #xmas-menu[hidden] { display: none !important; }
+#xmas-menu button[hidden] { display: none !important; }
 #xmas-menu button, #xmas-menu a {
   -webkit-appearance: none; appearance: none; display: flex; align-items: center;
   width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px;
@@ -313,10 +314,10 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
 /* 摄像头小窗放右上，避开标题与底部按钮 */
 #webcam-wrapper {
   top: max(66px, calc(env(safe-area-inset-top) + 54px)); right: 12px; left: auto; bottom: auto;
-  width: 86px; height: 65px; border-radius: 10px; opacity: 0; pointer-events: none;
+  width: 100px; height: 75px; border-radius: 12px; opacity: 0; pointer-events: none;
   transition: opacity .3s ease;
 }
-#webcam-preview { display: block; width: 100%; height: 100%; }
+#webcam-preview { display: block; width: 100%; height: 100%; background: #0c0805; }
 
 @media (max-width: 640px) {
   #xmas-dock { bottom: calc(14px + env(safe-area-inset-bottom)); gap: 8px; padding: 0 10px; }
@@ -324,7 +325,8 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
   .xmas-dock-primary { min-width: 98px; }
   #xmas-menu { right: 10px; bottom: calc(68px + env(safe-area-inset-bottom)); min-width: 196px; }
   #xmas-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
-  #webcam-wrapper { top: calc(env(safe-area-inset-top) + 58px); right: 10px; width: 78px; height: 59px; }
+  /* 手机标题几乎占满屏宽，预览放到标题下方，竖屏时也不会挡住标题。 */
+  #webcam-wrapper { top: max(100px, calc(env(safe-area-inset-top) + 92px)); right: 10px; width: 104px; height: 78px; }
   .setup-container { padding: 22px 18px 18px; }
 }
 

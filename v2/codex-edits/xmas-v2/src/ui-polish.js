@@ -223,10 +223,9 @@
     hudIndex.textContent = (index && total) ? ('第 ' + index + ' / ' + total + ' 张') : '照片聚焦';
     hud.classList.toggle('show', visible !== false);
   };
-  window.addEventListener('xmas:mode', function (e) {
-    var isFocus = e && e.detail === 'FOCUS';
-    var total = window.__xmasPhotoCount ? window.__xmasPhotoCount() : 0;
-    window.XmasFocusHud(isFocus ? 1 : 0, total, isFocus);
+  window.addEventListener('xmas:focuschange', function (e) {
+    var detail = (e && e.detail) || {};
+    window.XmasFocusHud(detail.index || 0, detail.total || 0, !!detail.visible);
   });
 
   /* ---------- 7. 照片数量角标 ---------- */
@@ -259,7 +258,8 @@
   }
   if (photoBtn) {
     syncPhotoBadge();
-    setInterval(syncPhotoBadge, 400);
+    // 照片数量变化由场景在新增/恢复后派发事件，不再每 400ms 轮询。
+    window.addEventListener('xmas:photoschange', syncPhotoBadge);
     window.addEventListener('xmas:mode', syncPhotoBadge);
   }
 

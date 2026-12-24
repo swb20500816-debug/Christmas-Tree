@@ -1,0 +1,199 @@
+[
+  {
+    "case": "portrait-9x16",
+    "viewport": "390x844 @2x",
+    "input": "360x640",
+    "videoPixels": [
+      360,
+      640
+    ],
+    "canvasPixels": [
+      149,
+      264
+    ],
+    "wrapperInnerCss": [
+      74,
+      132
+    ],
+    "canvasCss": [
+      74.25,
+      132
+    ],
+    "sourceAspect": 0.5625,
+    "displayedAspect": 0.5625,
+    "aspectErrorPercent": 0,
+    "previewDrawn": 10,
+    "model": "GPU 就绪",
+    "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\portrait-9x16-mobile.png",
+    "runtime": {
+      "cameraBefore": {
+        "ready": true,
+        "state": {
+          "ready": true,
+          "visibilityPaused": false,
+          "tracks": [
+            {
+              "kind": "video",
+              "readyState": "live",
+              "enabled": true
+            }
+          ]
+        },
+        "menuText": "关闭摄像头手势"
+      },
+      "cameraClosed": {
+        "ready": false,
+        "state": {
+          "ready": false,
+          "visibilityPaused": false,
+          "tracks": []
+        },
+        "model": "未开启",
+        "videoSrcNull": true,
+        "wrapperOpacity": "0",
+        "menuText": "开启摄像头手势"
+      },
+      "cameraReopened": {
+        "ready": true,
+        "state": {
+          "ready": true,
+          "visibilityPaused": false,
+          "tracks": [
+            {
+              "kind": "video",
+              "readyState": "live",
+              "enabled": true
+            }
+          ]
+        },
+        "model": "GPU 就绪",
+        "menuText": "关闭摄像头手势"
+      },
+      "prepared": {
+        "aspect": 0.75,
+        "blobType": "image/jpeg",
+        "blobSize": 12964,
+        "hdBlobType": "image/jpeg",
+        "hdBlobSize": 26919,
+        "srcObjectUrl": true,
+        "hdObjectUrl": true,
+        "srcIsDataUrl": false
+      },
+      "storage": {
+        "added": 2,
+        "saveOk": true,
+        "sceneCount": 2,
+        "badge": "2",
+        "storedCount": 2,
+        "storedKeys": [
+          "aspect",
+          "blob",
+          "hdBlob"
+        ],
+        "storedBlob": true,
+        "storedHdBlob": true,
+        "storedHasDataUrlField": false,
+        "restoredBlob": true,
+        "restoredObjectUrl": true,
+        "transferCount": 2,
+        "transferIsJpegDataUrl": true
+      },
+      "legacyMigration": {
+        "runtimeObjectUrl": true,
+        "lowBlob": true,
+        "hdBlob": true,
+        "writesBinaryBlobs": true
+      },
+      "quotaFailure": {
+        "ok": false,
+        "errorName": "QuotaExceededError",
+        "message": "本机存储空间不足，照片尚未保存；当前画面可继续使用",
+        "retryVisible": true,
+        "toast": "本机存储空间不足，照片尚未保存；当前画面可继续使用。可在「更多」里重试保存",
+        "toastIsError": true
+      },
+      "retry": {
+        "errorCleared": true,
+        "hidden": true,
+        "toast": "已重新保存到本机，下次打开可以恢复"
+      },
+      "hud": {
+        "first": "第 1 / 2 张",
+        "firstVisible": true,
+        "firstMode": "FOCUS",
+        "second": "第 2 / 2 张",
+        "secondVisible": true,
+        "hiddenAfterExit": true
+      },
+      "music": {
+        "beforePreloads": [
+          "1"
+        ],
+        "enabledAfterOff": false,
+        "offPreloads": [],
+        "enabledAfterOn": true,
+        "slowPreloads": []
+      },
+      "publishTimeout": {
+        "fetches": 1,
+        "buttonDisabled": false,
+        "buttonText": "发布并生成链接",
+        "toast": "发布超时，可能是网络较慢；请重试或先导出 JSON 备份",
+        "toastIsError": true
+      },
+      "publishOversize": {
+        "fetchesBefore": 1,
+        "fetchesAfter": 1,
+        "buttonDisabled": false,
+        "buttonText": "发布并生成链接",
+        "toast": "内容约 5.5 MB，超过 5.5 MB 发布上限；请减少照片或换更小的图片"
+      }
+    }
+  },
+  {
+    "case": "landscape-16x9",
+    "viewport": "390x844 @2x",
+    "input": "640x360",
+    "videoPixels": [
+      640,
+      360
+    ],
+    "canvasPixels": [
+      208,
+      117
+    ],
+    "wrapperInnerCss": [
+      104,
+      59
+    ],
+    "canvasCss": [
+      104,
+      58.5
+    ],
+    "sourceAspect": 1.7778,
+    "displayedAspect": 1.7778,
+    "aspectErrorPercent": 0,
+    "previewDrawn": 8,
+    "model": "GPU 就绪",
+    "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\landscape-16x9-mobile.png",
+    "envelope": {
+      "locked": {
+        "envelopeLocked": true,
+        "dockInert": true,
+        "canvasInert": true,
+        "uiInert": true,
+        "inertCount": 7
+      },
+      "released": {
+        "envelopeHidden": true,
+        "lockClassRemoved": true,
+        "dockInert": false,
+        "canvasInert": false,
+        "uiInert": false,
+        "inertCount": 0,
+        "setupVisible": false,
+        "sceneStarted": true
+      }
+    }
+  }
+]

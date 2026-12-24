@@ -97,8 +97,14 @@
     syncCameraPreviewText();
     syncMusicMenuText();
     syncQualityMenuText();
+    syncMemoryRetryVisibility();
     if (typeof syncCameraMenuItem === 'function') syncCameraMenuItem();
   }
+  function syncMemoryRetryVisibility() {
+    var retry = document.getElementById('xmas-retry-memory');
+    if (retry) retry.hidden = !window.__xmasMemorySaveError;
+  }
+  window.addEventListener('xmas:memory-save', syncMemoryRetryVisibility);
   function setMenu(open) {
     if (!menu) return;
     menu.hidden = !open;
@@ -145,22 +151,27 @@
       toast('正在处理 ' + picked.length + ' 张照片…');
       (async function () {
         var prepared = [];
-        for (var i = 0; i < picked.length; i++) {
-          try {
-            if (window.XmasPreparePhoto) prepared.push(await window.XmasPreparePhoto(picked[i]));
-          } catch (err) { /* 跳过无法解码的图片 */ }
+        try {
+          for (var i = 0; i < picked.length; i++) {
+            try {
+              if (window.XmasPreparePhoto) prepared.push(await window.XmasPreparePhoto(picked[i]));
+            } catch (err) { /* 跳过无法解码的图片 */ }
+            if (typeof window.XmasProgress === 'function') window.XmasProgress((i + 1) / picked.length, '正在处理照片 ' + (i + 1) + '/' + picked.length + '…');
+          }
+          var notify = window.XmasToast || toast;
+          if (prepared.length && window.addPhotosToRunningScene) {
+            window.addPhotosToRunningScene(prepared);
+            notify('已挂上 ' + prepared.length + ' 张照片', { busy: false });
+            syncMenuTexts();
+          } else if (picked.length) {
+            notify('这些图片无法读取，换几张试试', { error: true, busy: false });
+          }
+          if (files.length > picked.length) {
+            setTimeout(function () { toast('最多挂 ' + max + ' 张照片'); }, 1600);
+          }
+        } finally {
+          photoBusy = false;
         }
-        if (prepared.length && window.addPhotosToRunningScene) {
-          window.addPhotosToRunningScene(prepared);
-          toast('已挂上 ' + prepared.length + ' 张照片');
-          syncMenuTexts();
-        } else if (picked.length) {
-          toast('这些图片无法读取，换几张试试');
-        }
-        if (files.length > picked.length) {
-          setTimeout(function () { toast('最多挂 ' + max + ' 张照片'); }, 1600);
-        }
-        photoBusy = false;
       })();
     });
   }
@@ -281,7 +292,7 @@
   function closeFriendModal() {
     if (friendModal) friendModal.hidden = true;
   }
-  function exportFriendProfile() {
+  async function exportFriendProfile() {
     if (!friendModal) return;
     var slug = friendSlugValue();
     if (!FRIEND_SLUG_RE.test(slug)) {
@@ -290,22 +301,26 @@
     }
     var letter = (friendLetter && friendLetter.value ? friendLetter.value : '').trim().slice(0, 800);
     if (!letter) { toast('请先填写信纸正文'); return; }
-    var photos = window.__xmasGetPhotos ? window.__xmasGetPhotos() : [];
-    var data = { slug: slug, letter: letter, photos: photos, createdAt: new Date().toISOString() };
-    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = slug + '.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
-    updateFriendLinkPreview();
-    toast('已导出 ' + slug + '.json 备份；发布专属页请点「发布并生成链接」');
+    try {
+      var photos = window.XmasPhotosForTransfer ? await window.XmasPhotosForTransfer() : [];
+      var data = { slug: slug, letter: letter, photos: photos, createdAt: new Date().toISOString() };
+      var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = slug + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1200);
+      updateFriendLinkPreview();
+      toast('已导出 ' + slug + '.json 备份；发布专属页请点「发布并生成链接」');
+    } catch (err) {
+      toast('导出失败：照片编码未完成，请重试或减少照片数量');
+    }
   }
   if (friendExportBtn) friendExportBtn.addEventListener('click', exportFriendProfile);
-  function publishFriendProfile() {
+  async function publishFriendProfile() {
     if (!friendModal) return;
     var apiBase = profileApiBase();
     if (!apiBase) {
@@ -319,25 +334,32 @@
     }
     var letter = (friendLetter && friendLetter.value ? friendLetter.value : '').trim().slice(0, 800);
     if (!letter) { toast('请先填写信纸正文'); return; }
-    var photos = (window.__xmasGetPhotos ? window.__xmasGetPhotos() : []).map(function (p) {
-      return { src: p.src, aspect: p.aspect };
-    });
     var originalText = friendPublishBtn ? friendPublishBtn.textContent : '发布并生成链接';
-    if (friendPublishBtn) { friendPublishBtn.disabled = true; friendPublishBtn.textContent = '正在发布…'; }
+    if (friendPublishBtn) { friendPublishBtn.disabled = true; friendPublishBtn.textContent = '正在准备照片…'; }
     function restore() {
       if (friendPublishBtn) { friendPublishBtn.disabled = false; friendPublishBtn.textContent = originalText || '发布并生成链接'; }
     }
-    fetch(apiBase + '/api/publish', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug: slug, letter: letter, photos: photos })
-    }).then(function (res) {
-      return res.json().catch(function () { return null; }).then(function (data) {
-        return { res: res, data: data };
+    var notify = window.XmasToast || toast;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timeoutMs = Number(window.__xmasPublishTimeoutMs) > 0 ? Number(window.__xmasPublishTimeoutMs) : 45000;
+    var timer = 0, timedOut = false;
+    try {
+      var photos = window.XmasPhotosForTransfer ? await window.XmasPhotosForTransfer() : [];
+      var payload = JSON.stringify({ slug: slug, letter: letter, photos: photos });
+      var bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(payload).length : new Blob([payload]).size;
+      if (bytes > 5500000) {
+        notify('内容约 ' + (bytes / 1000000).toFixed(1) + ' MB，超过 5.5 MB 发布上限；请减少照片或换更小的图片', { error: true, duration: 5200 });
+        return;
+      }
+      if (friendPublishBtn) friendPublishBtn.textContent = '正在发布…';
+      timer = setTimeout(function () { timedOut = true; if (controller) controller.abort(); }, timeoutMs);
+      var res = await fetch(apiBase + '/api/publish', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        signal: controller ? controller.signal : undefined
       });
-    }).then(function (result) {
-      var res = result.res;
-      var data = result.data;
+      var data = await res.json().catch(function () { return null; });
       if (res.ok && data && data.ok) {
         publishedSlug = slug;
         if (friendPublished) {
@@ -345,21 +367,25 @@
           friendPublished.hidden = false;
         }
         updateFriendLinkPreview();
-        toast('已发布！复制专属链接或写入 NFC 发给朋友');
-        restore();
+        notify('已发布！复制专属链接或写入 NFC 发给朋友');
         return;
       }
       var msg = data && data.message ? data.message : '';
-      if (res.status === 409) toast(msg || '这个专属标识已经被使用，请换一个标识再发布');
-      else if (res.status === 413) toast(msg || '照片或内容过大，请减少照片数量或换小一点的图片');
-      else if (res.status === 400) toast(msg || '请检查专属标识和信件正文');
-      else if (res.status === 503) toast(msg || '发布空间已满，暂时无法发布新内容');
-      else toast(msg || ('发布失败（HTTP ' + res.status + '），请稍后重试或先导出 JSON 备份'));
+      if (res.status === 409) notify(msg || '这个专属标识已经被使用，请换一个标识再发布', { error: true });
+      else if (res.status === 413) notify(msg || '照片或内容过大，请减少照片数量或换小一点的图片', { error: true, duration: 4200 });
+      else if (res.status === 400) notify(msg || '请检查专属标识和信件正文', { error: true });
+      else if (res.status === 503) notify(msg || '发布空间已满，暂时无法发布新内容', { error: true });
+      else notify(msg || ('发布失败（HTTP ' + res.status + '），请稍后重试或先导出 JSON 备份'), { error: true, duration: 4200 });
+    } catch (err) {
+      if (timedOut || err && err.name === 'AbortError') {
+        notify('发布超时，可能是网络较慢；请重试或先导出 JSON 备份', { error: true, duration: 4500 });
+      } else {
+        notify('发布失败，请检查网络后重试，或先导出 JSON 备份', { error: true, duration: 4200 });
+      }
+    } finally {
+      clearTimeout(timer);
       restore();
-    }).catch(function () {
-      toast('发布失败，请检查网络后重试，或先导出 JSON 备份');
-      restore();
-    });
+    }
   }
   if (friendPublishBtn) friendPublishBtn.addEventListener('click', publishFriendProfile);
   if (friendCancelBtn) friendCancelBtn.addEventListener('click', closeFriendModal);
@@ -555,7 +581,7 @@
     var cameraAction = menu && menu.querySelector('[data-xmas-action="camera"]');
     if (!cameraAction) return;
     var ready = window.__xmasCamReady ? window.__xmasCamReady() : false;
-    cameraAction.textContent = ready ? '摄像头手势已开启' : '开启摄像头手势';
+    cameraAction.textContent = ready ? '关闭摄像头手势' : '开启摄像头手势';
   }
   function syncMusicMenuText() {
     var musicAction = menu && menu.querySelector('[data-xmas-action="music-toggle"]');
@@ -564,10 +590,19 @@
     musicAction.textContent = enabled ? '背景音乐（已开启）' : '背景音乐（已关闭）';
   }
   function enableCameraFromMenu() {
-    if (window.__xmasCamReady && window.__xmasCamReady()) { toast('摄像头手势已开启'); return; }
+    if (window.__xmasCamReady && window.__xmasCamReady()) {
+      if (typeof window.__xmasDisableCamera !== 'function') { toast('当前环境无法关闭摄像头'); return; }
+      window.__xmasDisableCamera();
+      syncCameraMenuItem();
+      syncCameraPreviewText();
+      toast('摄像头手势已关闭，视频轨道已释放');
+      return;
+    }
     if (!window.__xmasEnableCamera) { toast('当前环境不支持摄像头'); return; }
     toast('正在请求摄像头权限…');
-    window.__xmasEnableCamera().then(function () {
+    window.__xmasEnableCamera().then(function (ready) {
+      if (ready === false) return;
+      docEl.classList.remove('xmas-cam-hidden');
       var wrap = document.getElementById('webcam-wrapper');
       if (wrap) wrap.style.opacity = '0.65';
       syncCameraMenuItem();
@@ -578,9 +613,15 @@
         openGestureGuide();
       }
     }).catch(function (err) {
-      toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
+      syncCameraMenuItem();
+      syncCameraPreviewText();
+      if (!(err && err.name === 'AbortError')) toast('未开启手势：' + (err && err.message ? err.message : '权限被拒绝'));
     });
   }
+  window.addEventListener('xmas:camera-state', function () {
+    syncCameraMenuItem();
+    syncCameraPreviewText();
+  });
   function toggleCameraPreview() {
     if (!(window.__xmasCamReady && window.__xmasCamReady())) { toast('请先开启摄像头手势'); return; }
     var hidden = docEl.classList.toggle('xmas-cam-hidden');
@@ -617,6 +658,18 @@
         }
       }
       else if (action === 'gesture-guide') openGestureGuide();
+      else if (action === 'retry-memory') {
+        var memoryNotify = window.XmasToast || toast;
+        if (typeof window.XmasRetryMemorySave !== 'function') { memoryNotify('当前环境不支持重试保存', { error: true }); return; }
+        memoryNotify('正在重新保存到本机…', { busy: true, duration: 5000 });
+        Promise.resolve(window.XmasRetryMemorySave()).then(function (result) {
+          syncMemoryRetryVisibility();
+          if (result && result.ok) memoryNotify('已重新保存到本机，下次打开可以恢复', { busy: false });
+          else memoryNotify(window.__xmasMemorySaveError || '仍未保存成功，请检查浏览器存储空间', { error: true, busy: false, duration: 4500 });
+        }).catch(function () {
+          memoryNotify(window.__xmasMemorySaveError || '仍未保存成功，请稍后重试', { error: true, busy: false });
+        });
+      }
       else if (action === 'clear-memory') {
         if (window.__xmasFriendProfile) return;
         if (window.confirm && !window.confirm('清除本机保存的照片和信件祝福语？当前画面不会改变，下次打开不再自动恢复。')) return;

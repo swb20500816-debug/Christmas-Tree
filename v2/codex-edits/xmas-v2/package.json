@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test": "node ../tests/verify-webcam-preview.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

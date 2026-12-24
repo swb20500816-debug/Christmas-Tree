@@ -21,14 +21,18 @@
     return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   function getTree() {
-    return document.querySelector('xmas-tree');
+    // 主场景已经合并进同一页面，不再有旧的 <xmas-tree> 自定义元素。
+    // 信封打开期间让真实背景层与主界面控件不可聚焦、不可点击。
+    return ['canvas-container', 'fireworks-canvas', 'ui-layer', 'xmas-dock', 'xmas-shapes', 'webcam-wrapper', 'xmas-restore']
+      .map(function (id) { return document.getElementById(id); })
+      .filter(Boolean);
   }
   function setTreeBlocked(blocked) {
-    var tree = getTree();
-    if (!tree) return;
-    setInert(tree, blocked);
-    if (blocked) tree.setAttribute('aria-hidden', 'true');
-    else if (tree.getAttribute('aria-hidden') === 'true') tree.removeAttribute('aria-hidden');
+    getTree().forEach(function (node) {
+      setInert(node, blocked);
+      if (blocked) node.setAttribute('aria-hidden', 'true');
+      else if (node.getAttribute('aria-hidden') === 'true') node.removeAttribute('aria-hidden');
+    });
   }
   function setInert(element, value) {
     if (!element) return;
@@ -258,6 +262,12 @@
   document.addEventListener('focusin', keepFocusInside, true);
   if (window.addEventListener) window.addEventListener('popstate', onPopState);
 
+  // ?demo=1 是截图/调试用的免信封入口；v2 已隐藏信封，这里不能再把主界面设为 inert。
+  if (window.__xmasDemo) {
+    root.hidden = true;
+    window.__xmasEnvelopeReady = true;
+    return;
+  }
   document.documentElement.classList.add(lockClass);
   setTreeBlocked(true);
   window.__xmasEnvelopeReady = true;

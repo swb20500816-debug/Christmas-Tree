@@ -435,7 +435,7 @@
 .xmas-envelope-locked body {
   overflow: hidden !important;
 }
-.xmas-envelope-locked xmas-tree {
+html.xmas-envelope-locked [data-xmas-inert] {
   pointer-events: none !important;
 }
 .xmas-envelope [data-xmas-inert] {

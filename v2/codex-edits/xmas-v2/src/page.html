@@ -281,6 +281,8 @@ h1 { word-break: break-word; }
         let selectedPhotos = [];
         let isCameraReady = false;
         let globalStream = null;
+        let cameraOperation = 0;
+        let cameraPausedForVisibility = false;
         let photoTask = Promise.resolve();
         let musicAudio = null;
         let musicSource = null; // 'default'
@@ -394,7 +396,7 @@ h1 { word-break: break-word; }
                 if (!stored || stored.slug !== slug) return null;
                 if (stored.expiresAt && Date.parse(stored.expiresAt) <= Date.now()) return null;
                 const letter = tidyLetter(stored.letter);
-                const photos = sanitizeMemoryPhotos(stored.photos);
+                const photos = await hydrateStoredPhotos(stored.photos);
                 if (!letter && !photos.length) return null;
                 return { slug: slug, letter: letter, photos: photos, photoCount: photos.length, createdAt: stored.createdAt || null, expiresAt: stored.expiresAt || null };
             } catch (e) { return null; }
@@ -406,7 +408,7 @@ h1 { word-break: break-word; }
                 db = await openProfileCacheDb();
                 const clean = {
                     slug: profile.slug, letter: tidyLetter(profile.letter),
-                    photos: sanitizeMemoryPhotos(profile.photos),
+                    photos: await serializePhotosForStorage(profile.photos),
                     createdAt: profile.createdAt || null, expiresAt: profile.expiresAt || null
                 };
                 await new Promise(function (resolve, reject) {
@@ -463,6 +465,9 @@ h1 { word-break: break-word; }
         let userTouchedPhotos = false;
         let userTouchedLetter = false;
         let memorySaveChain = Promise.resolve();
+        let lastMemorySaveErrorAt = 0;
+        const memoryPhotoObjectUrls = new Set();
+        window.__xmasMemorySaveError = '';
 
         function tidyLetter(value) {
             return String(value == null ? '' : value)
@@ -495,19 +500,67 @@ h1 { word-break: break-word; }
             const text = tidyLetter(letterInputEl.value) || defaultLetterText();
             if (window.XmasSetLetter) window.XmasSetLetter(text);
         }
+        function isImageBlob(value) {
+            return typeof Blob !== 'undefined' && value instanceof Blob && /^image\//i.test(value.type || '');
+        }
+        function isImageDataUrl(value) {
+            return typeof value === 'string' && value.indexOf('data:image/') === 0;
+        }
+        function isBlobUrl(value) {
+            return typeof value === 'string' && value.indexOf('blob:') === 0;
+        }
+        // 运行中的照片可以是 Blob + Object URL（新格式），也可以是旧版/远端 data URL。
+        // sanitize 只校验并保留有效字段；写入 IndexedDB 前由 serializePhotosForStorage 统一转成 Blob。
         function sanitizeMemoryPhotos(list) {
             if (!Array.isArray(list)) return [];
             const out = [];
             for (const p of list) {
-                if (!p || typeof p.src !== 'string' || p.src.indexOf('data:image/') !== 0) continue;
+                if (!p) continue;
                 const aspect = Number(p.aspect);
                 if (!(aspect > 0)) continue;
-                const item = { src: p.src, aspect: aspect };
-                if (typeof p.hd === 'string' && p.hd.indexOf('data:image/') === 0) item.hd = p.hd;
+                const blob = isImageBlob(p.blob) ? p.blob : null;
+                const hdBlob = isImageBlob(p.hdBlob) ? p.hdBlob : null;
+                if (!blob && !isImageDataUrl(p.src)) continue;
+                const item = { aspect: aspect };
+                if (blob) {
+                    item.blob = blob;
+                    if (isBlobUrl(p.src)) item.src = p.src;
+                } else {
+                    item.src = p.src;
+                }
+                if (hdBlob) {
+                    item.hdBlob = hdBlob;
+                    if (isBlobUrl(p.hd)) item.hd = p.hd;
+                } else if (isImageDataUrl(p.hd)) {
+                    item.hd = p.hd;
+                }
                 out.push(item);
                 if (out.length >= XMAS_MAX_PHOTOS) break;
             }
             return out;
+        }
+        function createTrackedPhotoUrl(blob) {
+            const url = URL.createObjectURL(blob);
+            memoryPhotoObjectUrls.add(url);
+            return url;
+        }
+        function createRuntimePhotoRecord(blob, hdBlob, aspect) {
+            const item = { aspect: aspect, blob: blob, src: createTrackedPhotoUrl(blob) };
+            if (hdBlob) {
+                item.hdBlob = hdBlob;
+                item.hd = createTrackedPhotoUrl(hdBlob);
+            }
+            return item;
+        }
+        function releasePhotoRecordUrls(photo) {
+            if (!photo) return;
+            ['src', 'hd'].forEach(function (key) {
+                const url = photo[key];
+                if (isBlobUrl(url) && memoryPhotoObjectUrls.has(url)) {
+                    memoryPhotoObjectUrls.delete(url);
+                    try { URL.revokeObjectURL(url); } catch (e) {}
+                }
+            });
         }
         function openMemoryDb() {
             return new Promise(function (resolve, reject) {
@@ -528,23 +581,25 @@ h1 { word-break: break-word; }
             let db = null;
             try {
                 db = await openMemoryDb();
-                return await new Promise(function (resolve) {
+                const raw = await new Promise(function (resolve) {
                     try {
                         const tx = db.transaction(XMAS_MEMORY_STORE, 'readonly');
                         const rq = tx.objectStore(XMAS_MEMORY_STORE).get('last');
-                        rq.onsuccess = function () { resolve(sanitizeMemoryPhotos(rq.result)); };
+                        rq.onsuccess = function () { resolve(rq.result || []); };
                         rq.onerror = function () { resolve([]); };
                     } catch (e) { resolve([]); }
                 });
+                return await hydrateStoredPhotos(raw);
             } catch (e) { return []; }
             finally { if (db) { try { db.close(); } catch (e) {} } }
         }
         async function writeSavedPhotos(photos) {
-            if (window.__xmasFriendProfile) return;
+            if (window.__xmasFriendProfile) return { ok: true };
             let db = null;
+            let result = { ok: true };
             try {
                 db = await openMemoryDb();
-                const clean = sanitizeMemoryPhotos(photos);
+                const clean = await serializePhotosForStorage(photos);
                 await new Promise(function (resolve, reject) {
                     try {
                         const tx = db.transaction(XMAS_MEMORY_STORE, 'readwrite');
@@ -554,11 +609,44 @@ h1 { word-break: break-word; }
                         tx.onabort = function () { reject(tx.error || new Error('IndexedDB write aborted')); };
                     } catch (e) { reject(e); }
                 });
+            } catch (e) {
+                result = { ok: false, error: e };
+                reportMemorySaveFailure(e);
+            }
+            finally {
+                if (db) { try { db.close(); } catch (e) {} }
+                emitMemorySaveStatus(result);
+            }
+            return result;
+        }
+        function memorySaveErrorMessage(error) {
+            const name = error && error.name ? error.name : '';
+            if (name === 'QuotaExceededError' || error && error.code === 22) {
+                return '本机存储空间不足，照片尚未保存；当前画面可继续使用';
+            }
+            return '本机保存失败，刷新后可能无法恢复照片；当前画面可继续使用';
+        }
+        function reportMemorySaveFailure(error) {
+            window.__xmasMemorySaveError = memorySaveErrorMessage(error);
+            const now = Date.now();
+            if (now - lastMemorySaveErrorAt > 2500 && typeof window.XmasToast === 'function') {
+                lastMemorySaveErrorAt = now;
+                try { window.XmasToast(window.__xmasMemorySaveError + '。可在「更多」里重试保存', { error: true, duration: 5200 }); } catch (e) {}
+            }
+        }
+        function emitMemorySaveStatus(result) {
+            if (result && result.ok) window.__xmasMemorySaveError = '';
+            try {
+                window.dispatchEvent(new CustomEvent('xmas:memory-save', { detail: { ok: !!(result && result.ok), message: window.__xmasMemorySaveError || '' } }));
             } catch (e) {}
-            finally { if (db) { try { db.close(); } catch (e) {} } }
         }
         function queueMemorySave(task) {
-            memorySaveChain = memorySaveChain.then(task).catch(function () {});
+            memorySaveChain = memorySaveChain.then(task).catch(function (error) {
+                reportMemorySaveFailure(error);
+                const result = { ok: false, error: error };
+                emitMemorySaveStatus(result);
+                return result;
+            });
             return memorySaveChain;
         }
         function updateSetupPhotoUi() {
@@ -583,6 +671,8 @@ h1 { word-break: break-word; }
         }
         window.clearSetupPhotos = function () {
             userTouchedPhotos = true;
+            // 只释放尚未挂上场景的预览记录；已进入树的照片地址仍供当前页面使用。
+            selectedPhotos.forEach(releasePhotoRecordUrls);
             selectedPhotos = [];
             const pi = document.getElementById('photo-input');
             if (pi) pi.value = '';
@@ -601,6 +691,7 @@ h1 { word-break: break-word; }
             const list = window.__xmasGetPhotos ? window.__xmasGetPhotos(true) : [];
             return queueMemorySave(function () { return writeSavedPhotos(list); });
         };
+        window.XmasRetryMemorySave = function () { return window.XmasSyncMemoryPhotos(); };
         window.__xmasMemoryClear = function () {
             try { localStorage.removeItem(XMAS_MEMORY_LETTER_KEY); } catch (e) {}
             try { localStorage.removeItem('xmas-v2-memory-greeting-v1'); } catch (e) {}
@@ -904,6 +995,7 @@ h1 { word-break: break-word; }
 
         // 由 3D 首帧调用：此时首屏脚本已下载/渲染完，再开始预加载第一首默认音乐。
         window.__xmasPreloadMusic = function () {
+            if (shouldDeferMusicPreload()) return;
             try { preloadDefaultTrack(0); } catch (e) {}
         };
 
@@ -941,54 +1033,8 @@ h1 { word-break: break-word; }
             }
         };
 
-        // --- PHOTO PIPELINE（压缩到最长边 800px，避免手机大图卡顿/内存爆） ---
-        function loadImageFile(file) {
-            return new Promise(function (resolve, reject) {
-                const url = URL.createObjectURL(file);
-                const img = new Image();
-                img.onload = function () { resolve({ img: img, url: url }); };
-                img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('无法读取图片')); };
-                img.src = url;
-            });
-        }
-        async function preparePhoto(file) {
-            const loaded = await loadImageFile(file);
-            try {
-                const img = loaded.img;
-                const sw = img.naturalWidth || img.width;
-                const sh = img.naturalHeight || img.height;
-                if (!sw || !sh) throw new Error('图片尺寸无效');
-                const scale = Math.min(1, XMAS_PHOTO_MAX_SIDE / Math.max(sw, sh));
-                const w = Math.max(1, Math.round(sw * scale));
-                const h = Math.max(1, Math.round(sh * scale));
-                const canvas = document.createElement('canvas');
-                canvas.width = w; canvas.height = h;
-                const ctx = canvas.getContext('2d');
-                ctx.fillStyle = '#f6ead6';
-                ctx.fillRect(0, 0, w, h);
-                ctx.drawImage(img, 0, 0, w, h);
-                // 树上只用 800px 小图；另存一张长边 1920px 的高清图，只在点开照片时解码使用。
-                const hdScale = Math.min(1, XMAS_PHOTO_HD_MAX_SIDE / Math.max(sw, sh));
-                const hw = Math.max(1, Math.round(sw * hdScale));
-                const hh = Math.max(1, Math.round(sh * hdScale));
-                let hd = null;
-                if (hw > w || hh > h) {
-                    const hdCanvas = document.createElement('canvas');
-                    hdCanvas.width = hw; hdCanvas.height = hh;
-                    const hdCtx = hdCanvas.getContext('2d');
-                    hdCtx.fillStyle = '#f6ead6';
-                    hdCtx.fillRect(0, 0, hw, hh);
-                    hdCtx.drawImage(img, 0, 0, hw, hh);
-                    hd = hdCanvas.toDataURL('image/jpeg', XMAS_PHOTO_HD_QUALITY);
-                }
-                const result = { src: canvas.toDataURL('image/jpeg', 0.82), aspect: w / h };
-                if (hd) result.hd = hd;
-                return result;
-            } finally {
-                URL.revokeObjectURL(loaded.url);
-            }
-        }
-        window.XmasPreparePhoto = preparePhoto;
+        // 照片编解码管线（异步解码、OffscreenCanvas/Canvas JPEG 编码）由构建流程注入的 photo-pipeline.js 提供。
+        // 这里保留照片数据模型与 IndexedDB 读写，编解码入口为 window.XmasPreparePhoto。
 
         // --- MUSIC ---
         // 默认曲目：进入圣诞树后自动播放；设置页不再提供选歌，只在树内「更多」里更换。
@@ -1060,6 +1106,13 @@ h1 { word-break: break-word; }
             attachDefaultAudioEvents(audio);
             audio.src = sources[startIdx];
             return audio;
+        }
+        function shouldDeferMusicPreload() {
+            try {
+                const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (!connection) return false;
+                return !!connection.saveData || /^(slow-2g|2g)$/i.test(String(connection.effectiveType || ''));
+            } catch (e) { return false; }
         }
         function preloadDefaultTrack(index) {
             if (index < 0 || index >= DEFAULT_MUSIC_PLAYLIST.length) return;
@@ -1158,8 +1211,8 @@ h1 { word-break: break-word; }
             musicAudio = audio;
             if (audio.readyState < 2) armMusicWatchdog(audio);
             playMusicAudio();
-            // 预加载下一首并保留引用，避免被垃圾回收；切歌时几乎立即开始。
-            preloadDefaultTrack((musicTrackIndex + 1) % total);
+            // Wi-Fi / 4G 预加载下一首；省流量模式或 2G 等真正切歌时再下载。
+            if (!shouldDeferMusicPreload()) preloadDefaultTrack((musicTrackIndex + 1) % total);
         }
         function startDefaultMusic() {
             if (!musicEnabled) return;
@@ -1180,12 +1233,14 @@ h1 { word-break: break-word; }
                 if (musicSource === 'default' && musicAudio && !musicExhausted && !musicAudio.error) {
                     if (musicAudio.readyState < 2) armMusicWatchdog(musicAudio);
                     playMusicAudio();
+                    if (!shouldDeferMusicPreload()) preloadDefaultTrack((musicTrackIndex + 1) % DEFAULT_MUSIC_PLAYLIST.length);
                 } else {
                     playDefaultTrack(musicTrackIndex || 0);
                 }
             } else {
                 if (musicAudio) { try { musicAudio.pause(); } catch (e) {} }
                 clearMusicWatchdog();
+                clearPreloadedDefaults();
             }
             return musicEnabled;
         };
@@ -1251,12 +1306,15 @@ h1 { word-break: break-word; }
                     const picked = files.slice(0, limit);
                     if (btn) { btn.classList.add('selected'); btn.innerText = '正在处理 ' + picked.length + ' 张照片…'; }
                     let ok = 0;
+                    let processed = 0;
                     for (const file of picked) {
                         try {
                             const prepared = await preparePhoto(file);
                             selectedPhotos.push(prepared);
                             ok++;
                         } catch (e) { /* 跳过无法解码的图片 */ }
+                        processed++;
+                        if (typeof window.XmasProgress === 'function') window.XmasProgress(processed / picked.length, '正在处理照片 ' + processed + '/' + picked.length + '…');
                     }
                     if (btn) {
                         if (!ok && picked.length) {
@@ -1266,6 +1324,10 @@ h1 { word-break: break-word; }
                             updateSetupPhotoUi();
                             if (files.length > limit) btn.innerText += '（最多 ' + XMAS_MAX_PHOTOS + ' 张）';
                         }
+                    }
+                    if (picked.length && typeof window.XmasToast === 'function') {
+                        if (ok) window.XmasToast('已处理好 ' + ok + ' 张照片，点「开始」即可挂上圣诞树', { duration: 2400 });
+                        else window.XmasToast('这些图片无法读取，换几张试试', { error: true, busy: false });
                     }
                 })();
                 photoTask.catch(function () {});
@@ -1315,41 +1377,93 @@ h1 { word-break: break-word; }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 throw new Error('当前浏览器不支持摄像头调用');
             }
+            const op = ++cameraOperation;
+            let stream = null;
             try {
                 const mobileCam = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent || '') || Math.min(window.innerWidth, window.innerHeight) < 620;
                 const videoConstraints = mobileCam
                     ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } }
                     : { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } };
-                globalStream = await navigator.mediaDevices.getUserMedia({
-                    video: videoConstraints,
-                    audio: false
-                });
+                stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
             } catch (constraintErr) {
                 // 部分内置浏览器不支持 facingMode/frameRate 约束，退回最简单的视频请求。
-                globalStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
             }
+            if (op !== cameraOperation) {
+                try { stream.getTracks().forEach(function (track) { track.stop(); }); } catch (e) {}
+                const aborted = new Error('摄像头已关闭'); aborted.name = 'AbortError'; throw aborted;
+            }
+            globalStream = stream;
             // 手势库/模型真正就绪后才算“已开启”；失败时释放摄像头并回滚状态，
             // 避免菜单显示“已开启”但实际没有任何识别。
             let ready = false;
             try {
-                ready = window.initMediaPipeModule ? await window.initMediaPipeModule(globalStream) : false;
+                ready = window.initMediaPipeModule ? await window.initMediaPipeModule(stream) : false;
             } catch (initErr) {
                 ready = false;
             }
+            if (op !== cameraOperation) {
+                // 初始化期间用户已关闭摄像头，或页面已经进入后台：释放刚加载完的模型与新轨道。
+                try { stream.getTracks().forEach(function (track) { track.stop(); }); } catch (e) {}
+                if (globalStream === stream) globalStream = null;
+                try { if (window.__xmasDetachCamera) window.__xmasDetachCamera(); } catch (e) {}
+                const aborted = new Error('摄像头已关闭'); aborted.name = 'AbortError'; throw aborted;
+            }
             if (!ready) {
                 isCameraReady = false;
-                try { globalStream.getTracks().forEach(function (track) { track.stop(); }); } catch (e) {}
-                try { globalStream = null; } catch (e) {}
-                try { var v = document.getElementById('webcam'); if (v) { v.srcObject = null; } } catch (e) {}
+                try { stream.getTracks().forEach(function (track) { track.stop(); }); } catch (e) {}
+                if (globalStream === stream) globalStream = null;
+                try { if (window.__xmasDetachCamera) window.__xmasDetachCamera(); } catch (e) {}
+                try { const wrap = document.getElementById('webcam-wrapper'); if (wrap) wrap.style.opacity = '0'; } catch (e) {}
+                try { window.dispatchEvent(new CustomEvent('xmas:camera-state', { detail: { ready: false } })); } catch (e) {}
                 throw new Error('手势识别引擎加载失败，请检查网络后重试');
             }
             isCameraReady = true;
+            cameraPausedForVisibility = false;
             const wrap = document.getElementById('webcam-wrapper');
             if (wrap) wrap.style.opacity = started ? '0.65' : '0';
+            try { window.dispatchEvent(new CustomEvent('xmas:camera-state', { detail: { ready: true } })); } catch (e) {}
             return true;
         }
+        function disableCamera() {
+            cameraOperation++;
+            cameraPausedForVisibility = false;
+            const wasActive = isCameraReady || !!globalStream;
+            isCameraReady = false;
+            const stream = globalStream;
+            globalStream = null;
+            try { if (stream) stream.getTracks().forEach(function (track) { track.stop(); }); } catch (e) {}
+            try { if (window.__xmasDetachCamera) window.__xmasDetachCamera(); } catch (e) {}
+            const wrap = document.getElementById('webcam-wrapper');
+            if (wrap) wrap.style.opacity = '0';
+            try { window.dispatchEvent(new CustomEvent('xmas:camera-state', { detail: { ready: false } })); } catch (e) {}
+            return wasActive;
+        }
+        function setCameraVisibilityPaused(paused) {
+            if (!isCameraReady || !globalStream) return;
+            cameraPausedForVisibility = paused;
+            try { globalStream.getVideoTracks().forEach(function (track) { track.enabled = !paused; }); } catch (e) {}
+            const v = document.getElementById('webcam');
+            if (!v) return;
+            if (paused) { try { v.pause(); } catch (e) {} }
+            else { try { const p = v.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+        }
         window.__xmasEnableCamera = enableCamera;
+        window.__xmasDisableCamera = disableCamera;
         window.__xmasCamReady = function () { return isCameraReady; };
+        window.__xmasCameraState = function () {
+            return {
+                ready: isCameraReady, visibilityPaused: cameraPausedForVisibility,
+                tracks: globalStream ? globalStream.getTracks().map(function (track) { return { kind: track.kind, readyState: track.readyState, enabled: track.enabled }; }) : []
+            };
+        };
+        document.addEventListener('visibilitychange', function () {
+            if (!isCameraReady) return;
+            setCameraVisibilityPaused(!!document.hidden);
+        });
+        window.addEventListener('pagehide', function () {
+            if (isCameraReady || globalStream) disableCamera();
+        });
         window.enableCameraFromSetup = async function () {
             const btn = document.getElementById('setup-camera-btn');
             if (btn) { btn.disabled = true; btn.innerText = '正在请求摄像头…'; }
@@ -1359,7 +1473,7 @@ h1 { word-break: break-word; }
                 if (window.XmasToast) window.XmasToast('手势已开启：张手散开、握拳聚拢、捏合看照片');
             } catch (e) {
                 if (btn) { btn.disabled = false; btn.innerText = '开启摄像头手势（可选）'; }
-                if (window.XmasToast) window.XmasToast('未开启手势：' + (e && e.message ? e.message : '权限被拒绝'));
+                if (!(e && e.name === 'AbortError') && window.XmasToast) window.XmasToast('未开启手势：' + (e && e.message ? e.message : '权限被拒绝'));
             }
         };
 
@@ -1680,11 +1794,15 @@ h1 { word-break: break-word; }
             photos.forEach(photoData => {
                 if (added >= room) return;
                 if (!photoData || !photoData.src) return;
-                addPhotoParticle(photoData.src, photoData.aspect || 1, photoData.hd || null);
+                addPhotoParticle(photoData);
                 added++;
             });
             if (added && INTRO.running) refreshIntroPhotoSchedule();
             if (added) scheduleHdPhotoPrewarm(220);
+            if (added) {
+                try { window.dispatchEvent(new CustomEvent('xmas:photoschange', { detail: { count: window.__xmasPhotoCount() } })); } catch (e) {}
+                emitFocusChange();
+            }
             // 树已经显示后通过「+ 照片」追加的照片也写入本机记忆；设置页开始时会单独保存。
             if (added && document.documentElement.classList.contains('xmas-started') && window.XmasSyncMemoryPhotos) {
                 window.XmasSyncMemoryPhotos();
@@ -1697,10 +1815,29 @@ h1 { word-break: break-word; }
         window.__xmasGetPhotos = function (includeHd) {
             return particleSystem.filter(p => p.type === 'PHOTO').map(function (p) {
                 var meta = (p.mesh && p.mesh.userData && p.mesh.userData.photo) || {};
-                var out = { src: meta.src || '', aspect: meta.aspect || 1 };
-                if (includeHd && meta.hd) out.hd = meta.hd;
+                var out = { src: meta.src || '', aspect: meta.aspect || 1, blob: meta.blob || null };
+                if (includeHd) {
+                    if (meta.hd) out.hd = meta.hd;
+                    if (meta.hdBlob) out.hdBlob = meta.hdBlob;
+                }
                 return out;
             });
+        };
+        // 发布/导出仍使用服务端约定的 data URL，但只在真正需要传输时从 Blob 临时转换。
+        window.XmasPhotosForTransfer = async function (photos) {
+            const source = Array.isArray(photos) ? photos : window.__xmasGetPhotos(false);
+            const out = [];
+            for (const item of source) {
+                const photo = item || {};
+                let src = '';
+                if (isImageDataUrl(photo.src)) src = photo.src;
+                else {
+                    const blob = await photoRecordToBlob(photo, false);
+                    if (blob) src = await blobToDataUrl(blob);
+                }
+                if (src) out.push({ src: src, aspect: photo.aspect || 1 });
+            }
+            return out;
         };
         window.__xmasPhotoScreenPos = function (index) {
             const photos = particleSystem.filter(p => p.type === 'PHOTO');
@@ -2818,9 +2955,17 @@ h1 { word-break: break-word; }
             }
             mat.userData.hdApplied = false;
         }
+        function touchHdCacheEntry(group) {
+            if (!hdTextureCache.has(group)) return false;
+            const tex = hdTextureCache.get(group);
+            hdTextureCache.delete(group);
+            hdTextureCache.set(group, tex);
+            return true;
+        }
         function ensureHdTexture(group) {
             const meta = group && group.userData && group.userData.photo;
-            if (!meta || !meta.hd || hdTextureCache.has(group) || hdTextureLoading.has(group) || hdTextureFailed.has(group)) return;
+            if (!meta || !meta.hd || hdTextureLoading.has(group) || hdTextureFailed.has(group)) return;
+            if (touchHdCacheEntry(group)) return;
             hdTextureLoading.add(group);
             const epoch = hdEpoch;
             const img = new Image();
@@ -2832,7 +2977,7 @@ h1 { word-break: break-word; }
                 tex.colorSpace = THREE.SRGBColorSpace;
                 tex.needsUpdate = true;
                 hdTextureCache.set(group, tex);
-                // 超出上限时释放最久未用的高清纹理；若它正在聚焦，先切回小图。
+                // Map 按访问顺序排列：命中时移到末尾，超出上限就从队首释放真正最久未用的纹理。
                 while (hdTextureCache.size > HD_CACHE_MAX) {
                     let oldest = null;
                     for (const key of hdTextureCache.keys()) {
@@ -2939,7 +3084,8 @@ h1 { word-break: break-word; }
                 focusMapSize: focusMat && focusMat.map ? hdImageSize(focusMat.map) : null
             };
         };
-        function addPhotoParticle(src, aspect, hd) {
+        function addPhotoParticle(photoData) {
+            const src = photoData.src, aspect = photoData.aspect || 1, hd = photoData.hd || null;
             const tex = new THREE.TextureLoader().load(src);
             tex.colorSpace = THREE.SRGBColorSpace;
             const baseH = 1.92;
@@ -2967,7 +3113,11 @@ h1 { word-break: break-word; }
             const photo = new THREE.Mesh(photoGeo, photoMat);
             photo.position.z = 0.03;
             const group = new THREE.Group();
-            group.userData.photo = { src: src, aspect: aspect, hd: hd || null };
+            group.userData.photo = {
+                src: src, aspect: aspect, hd: hd || null,
+                blob: isImageBlob(photoData.blob) ? photoData.blob : null,
+                hdBlob: isImageBlob(photoData.hdBlob) ? photoData.hdBlob : null
+            };
             group.userData.photoMat = photoMat;
             group.userData.frame = frameGroup;
             group.add(frameGroup);
@@ -3132,6 +3282,11 @@ h1 { word-break: break-word; }
         }
 
         // ---------- 状态机：TREE/SCATTER/FOCUS 交互模式 + tree/cloud/wreath/heart 四形态 ----------
+        function emitFocusChange() {
+            const visible = STATE.mode === 'FOCUS' && !!STATE.focusTarget && STATE.photoIndex >= 0;
+            const detail = { visible: visible, index: visible ? STATE.photoIndex + 1 : 0, total: photoGroups.length };
+            try { window.dispatchEvent(new CustomEvent('xmas:focuschange', { detail: detail })); } catch (e) {}
+        }
         function setShape(shape) {
             if (shape !== 'tree' && shape !== 'cloud' && shape !== 'wreath' && shape !== 'heart') return;
             const prevMode = STATE.mode;
@@ -3161,6 +3316,7 @@ h1 { word-break: break-word; }
                 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
             try { window.dispatchEvent(new CustomEvent('xmas:shape', { detail: shape })); } catch (e) {}
+            emitFocusChange();
         }
 
         function enterFocus(p) {
@@ -3177,6 +3333,7 @@ h1 { word-break: break-word; }
             PERF.pauseUntil = performance.now() + 480;
             ensureHdTexture(p.mesh);
             prewarmHdNeighbors(p.mesh);
+            emitFocusChange();
             return true;
         }
 
@@ -3381,8 +3538,12 @@ h1 { word-break: break-word; }
             video.muted = true;
             video.srcObject = existingStream;
             video.play().catch(function () {});
-            video.addEventListener("loadeddata", startPredict);
-            video.addEventListener("playing", startPredict);
+            // 用属性赋值而非重复 addEventListener：摄像头关闭后可再次开启而不累积监听器。
+            video.onloadedmetadata = syncWebcamPreviewLayout;
+            video.onresize = syncWebcamPreviewLayout;
+            video.onloadeddata = startPredict;
+            video.onplaying = startPredict;
+            syncWebcamPreviewLayout();
             if (video.readyState >= 2) startPredict();
 
             try {
@@ -3420,6 +3581,7 @@ h1 { word-break: break-word; }
         let lastDetectAt = 0;
         let lastDetectTs = 0;
         let predictRunning = false;
+        let predictGeneration = 0;
         let gestureStable = null, gestureFrames = 0, gestureLatched = null;
         let gestureLastActionAt = 0;
         let pinchHeld = false;
@@ -3433,12 +3595,80 @@ h1 { word-break: break-word; }
             HEART: '四指 · 爱心',
             FOCUS: '捏合 · 看照片'
         };
+        // 预览窗很短，使用不会挤占画面的精简标签；实际识别规则不变。
+        const PREVIEW_GESTURE_LABELS = {
+            SCATTER: '张手 · 散开',
+            TREE: '握拳 · 圣诞树',
+            CLOUD: '两指 · 星光云',
+            WREATH: '三指 · 花环',
+            HEART: '四指 · 爱心',
+            FOCUS: '捏合 · 看照片'
+        };
+
+        let webcamPreviewLayout = null;
+        function syncWebcamPreviewLayout() {
+            if (!webcamCanvas || !video) return null;
+            const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+            const aspect = vw > 0 && vh > 0 ? vw / vh : 4 / 3;
+            const compact = window.innerWidth <= 640 || window.innerHeight < 560;
+            const maxWidth = compact ? 104 : 100;
+            const maxHeight = compact ? 132 : 100;
+            const width = Math.min(maxWidth, maxHeight * aspect);
+            const height = width / aspect;
+            const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+            const pixelWidth = Math.max(1, Math.round(width * dpr));
+            const pixelHeight = Math.max(1, Math.round(height * dpr));
+            const key = [width.toFixed(2), height.toFixed(2), pixelWidth, pixelHeight].join('x');
+            if (webcamPreviewLayout && webcamPreviewLayout.key === key) return webcamPreviewLayout;
+            webcamCanvas.width = pixelWidth;
+            webcamCanvas.height = pixelHeight;
+            webcamCanvas.style.width = width.toFixed(2) + 'px';
+            webcamCanvas.style.height = height.toFixed(2) + 'px';
+            if (webcamWrapEl) {
+                webcamWrapEl.style.width = width.toFixed(2) + 'px';
+                webcamWrapEl.style.height = height.toFixed(2) + 'px';
+            }
+            webcamPreviewLayout = { key: key, width: width, height: height, dpr: dpr, aspect: aspect };
+            return webcamPreviewLayout;
+        }
+        window.addEventListener('resize', syncWebcamPreviewLayout, { passive: true });
+        window.addEventListener('orientationchange', syncWebcamPreviewLayout, { passive: true });
 
         function startPredict() {
             if (predictRunning) return;
             predictRunning = true;
-            predictWebcam();
+            predictWebcam(predictGeneration);
         }
+        window.__xmasDetachCamera = function () {
+            predictGeneration++;
+            predictRunning = false;
+            resetGestureTracking();
+            lastVideoTime = -1;
+            lastDetectAt = 0;
+            lastDetectTs = 0;
+            if (handLandmarker) {
+                const model = handLandmarker;
+                handLandmarker = null;
+                try { const closing = model.close && model.close(); if (closing && closing.catch) closing.catch(function () {}); } catch (e) {}
+            }
+            if (video) {
+                try { video.pause(); } catch (e) {}
+                try { video.srcObject = null; } catch (e) {}
+                video.onloadedmetadata = null;
+                video.onresize = null;
+                video.onloadeddata = null;
+                video.onplaying = null;
+            }
+            if (webcamCtx && webcamCanvas) {
+                try {
+                    webcamCtx.setTransform(1, 0, 0, 1, 0, 0);
+                    webcamCtx.clearRect(0, 0, webcamCanvas.width, webcamCanvas.height);
+                } catch (e) {}
+            }
+            webcamPreviewLayout = null;
+            DIAG.hand = false; DIAG.ext = 0; DIAG.pinch = '—'; DIAG.gesture = '—'; DIAG.model = '未开启'; DIAG.err = '';
+            updateDiag();
+        };
 
         // 用 2D 归一化关键点（x 乘画幅比例统一 x/y 单位）：实测对真实手部照片比 3D worldLandmarks 稳定，
         // 世界坐标在抬掌/捏合时深度漂移明显；关节角用 MCP-PIP-TIP，捏合距离用掌长归一化。
@@ -3496,12 +3726,34 @@ h1 { word-break: break-word; }
 
         function drawWebcamPreview(lm, gesture) {
             if (!webcamCtx || !webcamCanvas) return;
-            const w = webcamCanvas.width, h = webcamCanvas.height;
+            const layout = syncWebcamPreviewLayout();
+            if (!layout) return;
+            const w = layout.width, h = layout.height;
+            // 画布像素按设备像素比放大，但所有坐标都使用 CSS 像素，
+            // 这样竖屏小窗里的视频、骨架线和提示文字都会保持同样清晰。
+            webcamCtx.setTransform(layout.dpr, 0, 0, layout.dpr, 0, 0);
+            webcamCtx.clearRect(0, 0, w, h);
             webcamCtx.save();
             webcamCtx.translate(w, 0);
             webcamCtx.scale(-1, 1);
             if (video && video.readyState >= 2) {
-                try { webcamCtx.drawImage(video, 0, 0, w, h); } catch (e) {}
+                try {
+                    const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+                    if (vw > 0 && vh > 0) {
+                        // 小窗和摄像头使用同一宽高比；若浏览器在两帧之间更新了方向，
+                        // 用居中裁切兜底，任何情况下都不把人物横向或纵向拉扁。
+                        const sourceAspect = vw / vh, targetAspect = w / h;
+                        let sx = 0, sy = 0, sw = vw, sh = vh;
+                        if (sourceAspect > targetAspect + 0.001) {
+                            sw = vh * targetAspect; sx = (vw - sw) / 2;
+                        } else if (sourceAspect < targetAspect - 0.001) {
+                            sh = vw / targetAspect; sy = (vh - sh) / 2;
+                        }
+                        webcamCtx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
+                    } else {
+                        webcamCtx.drawImage(video, 0, 0, w, h);
+                    }
+                } catch (e) {}
             }
             webcamCtx.restore();
             if (lm && lm.length >= 21) {
@@ -3522,13 +3774,21 @@ h1 { word-break: break-word; }
                     webcamCtx.fill();
                 });
             }
-            webcamCtx.fillStyle = 'rgba(0, 0, 0, 0.52)';
-            webcamCtx.fillRect(0, h - 20, w, 20);
+            const label = gesture ? (PREVIEW_GESTURE_LABELS[gesture] || GESTURE_LABELS[gesture]) : (lm ? '保持手势…' : '请把手放进画面');
+            const barHeight = Math.min(22, h * 0.3);
+            webcamCtx.fillStyle = 'rgba(0, 0, 0, 0.58)';
+            webcamCtx.fillRect(0, h - barHeight, w, barHeight);
             webcamCtx.fillStyle = '#ffe3a8';
-            webcamCtx.font = '11px "Microsoft YaHei", "PingFang SC", sans-serif';
+            let fontSize = Math.min(11, Math.max(9.5, w / 10));
+            const previewFont = function (size) { return size + 'px "Microsoft YaHei", "PingFang SC", sans-serif'; };
+            webcamCtx.font = previewFont(fontSize);
+            while (fontSize > 8 && webcamCtx.measureText(label).width > w - 8) {
+                fontSize -= 0.5;
+                webcamCtx.font = previewFont(fontSize);
+            }
             webcamCtx.textAlign = 'center';
             webcamCtx.textBaseline = 'middle';
-            webcamCtx.fillText(gesture ? GESTURE_LABELS[gesture] : (lm ? '保持手势…' : '请把手放进画面'), w / 2, h - 10);
+            webcamCtx.fillText(label, w / 2, h - barHeight / 2);
         }
 
         function resetGestureTracking() {
@@ -3601,7 +3861,8 @@ h1 { word-break: break-word; }
         window.__xmasGestureHandle = handleGesture;
         window.__xmasGestureReset = resetGestureTracking;
 
-        async function predictWebcam() {
+        async function predictWebcam(generation) {
+            if (generation !== predictGeneration) return;
             try {
                 const now = performance.now();
                 // 只处理新的摄像头帧；手机默认约 14fps，检测耗时偏高时自动拉长间隔，避免阻塞主线程和渲染。
@@ -3650,7 +3911,7 @@ h1 { word-break: break-word; }
             } finally {
                 DIAG.frames++;
                 if (diagVisible) updateDiag();
-                requestAnimationFrame(predictWebcam);
+                if (generation === predictGeneration) requestAnimationFrame(function () { predictWebcam(generation); });
             }
         }
 

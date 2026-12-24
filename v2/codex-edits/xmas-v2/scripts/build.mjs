@@ -143,6 +143,7 @@ const envCss = await minifyCss(read(here('envelope.css')), 'envelope.css');
 const v2Css = await minifyCss(read(here('v2.css')), 'v2.css');
 const polishCss = await minifyCss(read(here('ui-polish.css')), 'ui-polish.css');
 const envJs = await minifyClassic(read(here('envelope.js')), 'envelope.js');
+const photoPipelineJs = await minifyClassic(read(here('photo-pipeline.js')), 'photo-pipeline.js');
 const v2Js = await minifyClassic(read(here('v2.js')), 'v2.js');
 const polishJs = await minifyClassic(read(here('ui-polish.js')), 'ui-polish.js');
 const envMarkup = renderEnvelope();
@@ -150,7 +151,7 @@ const envMarkup = renderEnvelope();
 page = replaceOnce(page, /<\/head>/i, () => `<style id="xmas-envelope-style">${envCss}</style><style id="xmas-v2-style">${v2Css}</style><style id="xmas-ui-polish-style">${polishCss}</style></head>`, '样式插入点');
 page = replaceOnce(page, /<body>/, () => `<body>\n${envMarkup}`, '信封结构插入点');
 page = replaceOnce(page, /<script type="module">/, () => `${read(here('v2.html'))}\n<script type="module">`, '操作栏插入点');
-page = replaceOnce(page, /<\/body>/i, () => `<script id="xmas-envelope-script">${envJs}</script><script id="xmas-v2-script">${v2Js}</script><script id="xmas-ui-polish-script">${polishJs}</script></body>`, '脚本插入点');
+page = replaceOnce(page, /<\/body>/i, () => `<script id="xmas-envelope-script">${envJs}</script><script id="xmas-photo-pipeline-script">${photoPipelineJs}</script><script id="xmas-v2-script">${v2Js}</script><script id="xmas-ui-polish-script">${polishJs}</script></body>`, '脚本插入点');
 
 // 3) 将内联 module 脚本（three + addons + 场景）打包成带内容 hash 的外部 ESM，并行请求/长期缓存
 const moduleOpen = '<script type="module">';
@@ -232,7 +233,7 @@ const swSource = [
 writeFileSync(join(OUT, 'sw.js'), swSource);
 
 // 6) 静态断言（DOM 在 index.html，场景/业务逻辑在 app 脚本中）
-const allCode = page + '\n' + appCode + '\n' + envJs + '\n' + v2Js + '\n' + polishJs;
+const allCode = page + '\n' + appCode + '\n' + envJs + '\n' + photoPipelineJs + '\n' + v2Js + '\n' + polishJs;
 const envPos = page.indexOf('<script id="xmas-envelope-script">');
 const v2Pos = page.indexOf('<script id="xmas-v2-script">');
 const polishPos = page.indexOf('<script id="xmas-ui-polish-script">');
@@ -250,6 +251,8 @@ for (const [label, needle] of [
   ['默认双曲说明', 'All I Want for Christmas Is You'],
   ['背景音乐开关', 'data-xmas-action="music-toggle"'],
   ['手势指南', 'id="xmas-gesture-modal"'],
+  ['本机保存重试入口', 'id="xmas-retry-memory"'],
+  ['独立照片管线脚本', 'id="xmas-photo-pipeline-script"'],
   ['高清照片', 'XMAS_PHOTO_HD_MAX_SIDE=1920'],
   ['信件正文输入', 'id="letter-input"'],
   ['朋友专属页菜单', 'data-xmas-action="friend-export"'],
