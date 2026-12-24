@@ -416,7 +416,15 @@ async function runRuntimeChecks(cdp) {
     document.querySelector('#xmas-menu [data-xmas-action="friend-export"]').click();
     await wait(80);
     out.publishSuccess.reopenedSuccess = !successView.hidden && document.getElementById('xmas-friend-title').textContent.includes('制作完成') && document.getElementById('xmas-friend-final-link').textContent === completedLinkText;
-    localStorage.removeItem('xmas-codex-v1:friend-completed');
+    await window.__xmasMemoryClear();
+    await wait(60);
+    const completedResetImmediately = localStorage.getItem('xmas-codex-v1:friend-completed') === '' && !document.getElementById('xmas-friend-form-view').hidden && successView.hidden && document.getElementById('xmas-friend-title').textContent.includes('制作朋友');
+    document.getElementById('xmas-friend-cancel').click();
+    await wait(40);
+    document.querySelector('#xmas-menu [data-xmas-action="friend-export"]').click();
+    await wait(80);
+    const newSlugAfterClear = document.getElementById('xmas-friend-slug').value;
+    out.publishSuccess.resetAfterClear = completedResetImmediately && !document.getElementById('xmas-friend-form-view').hidden && successView.hidden && newSlugAfterClear !== 'preview-timeout-test' && newSlugAfterClear.startsWith('friend-') && document.getElementById('xmas-friend-final-link').textContent === '—';
     document.getElementById('xmas-friend-cancel').click();
 
     // Direct share on mobile: native URL share first, clipboard fallback, no HTML download dependency.
@@ -442,6 +450,32 @@ async function runRuntimeChecks(cdp) {
     out.directShare.fallbackToast = document.getElementById('xmas-toast').textContent;
     delete window.__previewCopiedUrl;
     document.getElementById('xmas-share-cancel').click();
+
+    // Photo manager: delete one from the running tree + memory, then delete all while keeping the letter.
+    window.XmasSaveLetter('删除照片后保留的信件');
+    document.querySelector('#xmas-menu [data-xmas-action="manage-photos"]').click();
+    await wait(80);
+    const manager = document.getElementById('xmas-photo-manager-modal');
+    const managerList = document.getElementById('xmas-photo-manager-list');
+    const readSavedCount = async () => new Promise((resolve, reject) => {
+      const open = indexedDB.open('xmas-codex-v1:memory', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => { const db = open.result; const get = db.transaction('photos', 'readonly').objectStore('photos').get('last'); get.onerror = () => { db.close(); reject(get.error); }; get.onsuccess = () => { const value = get.result || []; db.close(); resolve(value.length); }; };
+    });
+    const managerInitialRows = managerList.querySelectorAll('.xmas-photo-manager-item').length;
+    managerList.querySelector('[data-photo-delete-index]').click();
+    await wait(80);
+    await window.__xmasMemoryFlush();
+    const afterOne = { rows: managerList.querySelectorAll('.xmas-photo-manager-item').length, count: window.__xmasPhotoCount(), badge: document.getElementById('xmas-photo').getAttribute('data-photo-count'), stored: await readSavedCount(), toast: document.getElementById('xmas-toast').textContent };
+    const nativeConfirm = window.confirm;
+    window.confirm = () => true;
+    document.getElementById('xmas-photo-manager-clear').click();
+    await wait(80);
+    await window.__xmasMemoryFlush();
+    window.confirm = nativeConfirm;
+    const afterAll = { rows: managerList.querySelectorAll('.xmas-photo-manager-item').length, emptyVisible: !!managerList.querySelector('.xmas-photo-manager-empty'), count: window.__xmasPhotoCount(), badge: document.getElementById('xmas-photo').getAttribute('data-photo-count'), stored: await readSavedCount(), clearDisabled: document.getElementById('xmas-photo-manager-clear').disabled, toast: document.getElementById('xmas-toast').textContent, letterKept: localStorage.getItem('xmas-codex-v1:memory-letter') === '删除照片后保留的信件' };
+    out.photoDeletion = { managerVisible: !manager.hidden, managerInitialRows, afterOne, afterAll };
+    document.getElementById('xmas-photo-manager-close').click();
     return out;
   })()`);
 }
@@ -640,8 +674,9 @@ if (runtime) {
     ['music preload policy', runtime.music.beforePreloads.includes('1') && runtime.music.offPreloads.length === 0 && runtime.music.slowPreloads.length === 0],
     ['publish timeout', runtime.publishTimeout.fetches === 1 && !runtime.publishTimeout.buttonDisabled && runtime.publishTimeout.buttonText.includes('发布') && runtime.publishTimeout.toast.includes('超时') && runtime.publishTimeout.toastIsError],
     ['publish oversize preflight', runtime.publishOversize.fetchesBefore === runtime.publishOversize.fetchesAfter && !runtime.publishOversize.buttonDisabled && runtime.publishOversize.toast.includes('5.5 MB')],
-    ['completed friend share view', runtime.publishSuccess.successVisible && runtime.publishSuccess.formHidden && runtime.publishSuccess.title.includes('制作完成') && runtime.publishSuccess.completedLink.includes('?to=preview-timeout-test') && runtime.publishSuccess.linkClickableCard && runtime.publishSuccess.nfcBelowLink && runtime.publishSuccess.nfcText.includes('写入 NFC') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-copy') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-nfc') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-publish') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-export') && runtime.publishSuccess.visibleNfcButtons === 1 && runtime.publishSuccess.visibleHintCount === 0 && !runtime.publishSuccess.hasCompatibilityText && runtime.publishSuccess.storedRecord && runtime.publishSuccess.storedRecord.slug === 'preview-timeout-test' && runtime.publishSuccess.legacyCompletedKeyUntouched && runtime.publishSuccess.reopenedSuccess && runtime.publishSuccess.nfcRecord && runtime.publishSuccess.nfcRecord.recordType === 'url' && runtime.publishSuccess.nfcRecord.data === runtime.publishSuccess.completedLink],
+    ['completed friend share view', runtime.publishSuccess.successVisible && runtime.publishSuccess.formHidden && runtime.publishSuccess.title.includes('制作完成') && runtime.publishSuccess.completedLink.includes('?to=preview-timeout-test') && runtime.publishSuccess.linkClickableCard && runtime.publishSuccess.nfcBelowLink && runtime.publishSuccess.nfcText.includes('写入 NFC') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-copy') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-nfc') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-publish') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-export') && runtime.publishSuccess.visibleNfcButtons === 1 && runtime.publishSuccess.visibleHintCount === 0 && !runtime.publishSuccess.hasCompatibilityText && runtime.publishSuccess.storedRecord && runtime.publishSuccess.storedRecord.version === 2 && runtime.publishSuccess.storedRecord.slug === 'preview-timeout-test' && runtime.publishSuccess.legacyCompletedKeyUntouched && runtime.publishSuccess.reopenedSuccess && runtime.publishSuccess.resetAfterClear && runtime.publishSuccess.nfcRecord && runtime.publishSuccess.nfcRecord.recordType === 'url' && runtime.publishSuccess.nfcRecord.data === runtime.publishSuccess.completedLink],
     ['mobile direct URL share', runtime.directShare.displayedUrl === runtime.directShare.expectedUrl && runtime.directShare.primaryText.includes('分享给朋友') && runtime.directShare.htmlButtonDisplay === 'none' && runtime.directShare.nativeUrl === runtime.directShare.expectedUrl && !runtime.directShare.nativeHasFiles && runtime.directShare.nativeTitle.includes('通用页面') && runtime.directShare.fallbackCopiedUrl === runtime.directShare.expectedUrl && runtime.directShare.fallbackToast.includes('已复制通用链接')],
+    ['delete individual and all photos', runtime.photoDeletion.managerVisible && runtime.photoDeletion.managerInitialRows === 2 && runtime.photoDeletion.afterOne.rows === 1 && runtime.photoDeletion.afterOne.count === 1 && runtime.photoDeletion.afterOne.badge === '1' && runtime.photoDeletion.afterOne.stored === 1 && runtime.photoDeletion.afterOne.toast.includes('已删除这张照片') && runtime.photoDeletion.afterAll.rows === 0 && runtime.photoDeletion.afterAll.emptyVisible && runtime.photoDeletion.afterAll.count === 0 && runtime.photoDeletion.afterAll.badge === '0' && runtime.photoDeletion.afterAll.stored === 0 && runtime.photoDeletion.afterAll.clearDisabled && runtime.photoDeletion.afterAll.toast.includes('已删除全部 1 张照片') && runtime.photoDeletion.afterAll.letterKept],
   ];
   const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
   if (failed.length) throw new Error('Runtime regression checks failed: ' + failed.join(', '));

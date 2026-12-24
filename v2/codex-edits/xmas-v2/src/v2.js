@@ -166,6 +166,73 @@
     });
   }
 
+  /* ---------- 4.1 管理 / 删除当前树上的照片 ---------- */
+  var photoManagerModal = document.getElementById('xmas-photo-manager-modal');
+  var photoManagerList = document.getElementById('xmas-photo-manager-list');
+  var photoManagerSummary = document.getElementById('xmas-photo-manager-summary');
+  var photoManagerClose = document.getElementById('xmas-photo-manager-close');
+  var photoManagerClear = document.getElementById('xmas-photo-manager-clear');
+  function closePhotoManager() { if (photoManagerModal) photoManagerModal.hidden = true; }
+  function renderPhotoManager() {
+    if (!photoManagerList || !photoManagerSummary) return;
+    var photos = window.__xmasGetPhotos ? window.__xmasGetPhotos(false) : [];
+    photoManagerList.textContent = '';
+    photoManagerSummary.textContent = photos.length
+      ? '当前树上有 ' + photos.length + ' 张照片。删除后会同时从圣诞树和本机记忆中移除，不影响已经发布的专属页。'
+      : '当前树上没有照片。';
+    if (photoManagerClear) photoManagerClear.disabled = !photos.length;
+    if (!photos.length) {
+      var empty = document.createElement('div');
+      empty.className = 'xmas-photo-manager-empty';
+      empty.textContent = '没有可删除的照片';
+      photoManagerList.appendChild(empty);
+      return;
+    }
+    photos.forEach(function (photo, index) {
+      var row = document.createElement('div');
+      row.className = 'xmas-photo-manager-item';
+      var thumb = document.createElement('div'); thumb.className = 'xmas-photo-manager-thumb';
+      var img = document.createElement('img'); img.src = photo.src; img.alt = '照片 ' + (index + 1); img.draggable = false; thumb.appendChild(img);
+      var meta = document.createElement('div'); meta.className = 'xmas-photo-manager-meta';
+      var name = document.createElement('strong'); name.textContent = '照片 ' + (index + 1);
+      var hint = document.createElement('small'); hint.textContent = '当前树上 · 本机保存';
+      meta.appendChild(name); meta.appendChild(hint);
+      var del = document.createElement('button'); del.type = 'button'; del.className = 'xmas-photo-manager-delete'; del.setAttribute('data-photo-delete-index', String(index)); del.setAttribute('aria-label', '删除照片 ' + (index + 1)); del.textContent = '删除';
+      row.appendChild(thumb); row.appendChild(meta); row.appendChild(del);
+      photoManagerList.appendChild(row);
+    });
+  }
+  function openPhotoManager() {
+    if (window.__xmasFriendProfile || !photoManagerModal) return;
+    renderPhotoManager();
+    photoManagerModal.hidden = false;
+    setTimeout(function () { if (photoManagerClose) photoManagerClose.focus(); }, 60);
+  }
+  if (photoManagerList) {
+    photoManagerList.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-photo-delete-index]') : null;
+      if (!btn) return;
+      var index = parseInt(btn.getAttribute('data-photo-delete-index'), 10);
+      var removed = window.__xmasRemovePhotoAt ? window.__xmasRemovePhotoAt(index) : 0;
+      if (!removed) return;
+      renderPhotoManager();
+      var notify = window.XmasToast || toast;
+      notify(photoCount() ? '已删除这张照片，还剩 ' + photoCount() + ' 张' : '已删除最后一张照片', { busy: false });
+    });
+  }
+  if (photoManagerClose) photoManagerClose.addEventListener('click', closePhotoManager);
+  if (photoManagerModal) photoManagerModal.addEventListener('click', function (e) { if (e.target === photoManagerModal) closePhotoManager(); });
+  if (photoManagerClear) {
+    photoManagerClear.addEventListener('click', function () {
+      if (!photoCount()) return;
+      if (window.confirm && !window.confirm('删除当前树上的全部照片？信件会保留，已经发布的专属页不会改变。')) return;
+      var removed = window.__xmasRemoveAllPhotos ? window.__xmasRemoveAllPhotos() : 0;
+      renderPhotoManager();
+      var notify = window.XmasToast || toast;
+      if (removed) notify('已删除全部 ' + removed + ' 张照片，信件已保留', { busy: false });
+    });
+  }
+
   /* ---------- 5. 编辑信件祝福语 / 朋友专属页弹窗 ---------- */
   var modal = document.getElementById('xmas-modal');
   var letterEdit = document.getElementById('xmas-letter-edit');
@@ -227,6 +294,11 @@
       }
       var stored = JSON.parse(raw || 'null');
       if (!stored || !FRIEND_SLUG_RE.test(String(stored.slug || ''))) return null;
+      // v1 只有 slug/时间，无法判断内容是否已被清除或改写；一次性废弃，避免旧链接一直锁住制作入口。
+      if (stored.version !== 2) {
+        localStorage.setItem(FRIEND_COMPLETED_KEY, '');
+        return null;
+      }
       var publishedAt = Date.parse(stored.publishedAt || '');
       if (!isFinite(publishedAt) || Date.now() - publishedAt > 365 * 86400000) {
         localStorage.setItem(FRIEND_COMPLETED_KEY, '');
@@ -236,7 +308,7 @@
     } catch (e) { return null; }
   }
   function rememberCompletedFriend(slug) {
-    try { localStorage.setItem(FRIEND_COMPLETED_KEY, JSON.stringify({ slug: slug, publishedAt: new Date().toISOString() })); } catch (e) {}
+    try { localStorage.setItem(FRIEND_COMPLETED_KEY, JSON.stringify({ version: 2, slug: slug, publishedAt: new Date().toISOString() })); } catch (e) {}
   }
   function forgetCompletedFriend() {
     try { localStorage.setItem(FRIEND_COMPLETED_KEY, ''); } catch (e) {}
@@ -288,6 +360,14 @@
     if (friendSuccessView) friendSuccessView.hidden = false;
     if (friendModalTitle) friendModalTitle.textContent = '朋友专属页已制作完成';
   }
+  window.addEventListener('xmas:memory-cleared', function () {
+    // 清除本机内容代表准备重新制作：旧完成记录和旧标识必须一并失效，避免再次给出上一个链接。
+    publishedSlug = '';
+    forgetCompletedFriend();
+    if (friendSlug) friendSlug.value = '';
+    if (friendFinalLink) friendFinalLink.textContent = '—';
+    showFriendFormView();
+  });
   function openFriendModal() {
     if (window.__xmasFriendProfile) return;
     if (!friendModal) return;
@@ -671,6 +751,7 @@
     setMenu(false);
     closeLetterModal();
     closeFriendModal();
+    closePhotoManager();
     closeShareModal();
     closeGestureGuide();
   }
@@ -684,6 +765,7 @@
       setMenu(false);
       if (action === 'edit-letter') openLetterModal();
       else if (action === 'friend-export') openFriendModal();
+      else if (action === 'manage-photos') openPhotoManager();
       else if (action === 'share-generic') openShareModal();
       else if (action === 'music-toggle') {
         if (typeof window.XmasMusicToggle === 'function') {
@@ -737,7 +819,8 @@
     var tag = (e.target && e.target.tagName) || '';
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
     if (e.key === 'Escape') {
-      if (gestureModal && !gestureModal.hidden) closeGestureGuide();
+      if (photoManagerModal && !photoManagerModal.hidden) closePhotoManager();
+      else if (gestureModal && !gestureModal.hidden) closeGestureGuide();
       else if (shareModal && !shareModal.hidden) closeShareModal();
       else if (friendModal && !friendModal.hidden) closeFriendModal();
       else if (modal && !modal.hidden) closeLetterModal();

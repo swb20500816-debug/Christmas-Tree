@@ -243,6 +243,8 @@ for (const [label, needle] of [
   ['操作栏', 'id="xmas-dock"'],
   ['散开按钮', 'id="xmas-toggle"'],
   ['照片输入', 'id="live-photo-input"'],
+  ['照片管理入口', 'data-xmas-action="manage-photos"'],
+  ['照片管理弹窗', 'id="xmas-photo-manager-modal"'],
   ['祝福语弹窗', 'id="xmas-modal"'],
   ['摄像头预览', 'id="webcam-preview"'],
   ['开场动画', 'xmas-intro'],

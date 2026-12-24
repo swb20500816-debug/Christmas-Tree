@@ -579,6 +579,7 @@ h1 { word-break: break-word; }
         window.XmasRetryMemorySave = function () { return window.XmasSyncMemoryPhotos(); };
         window.__xmasMemoryClear = function () {
             try { localStorage.setItem(XMAS_MEMORY_LETTER_KEY, ''); } catch (e) {}
+            try { window.dispatchEvent(new CustomEvent('xmas:memory-cleared')); } catch (e) {}
             return queueMemorySave(function () { return writeSavedPhotos([]); });
         };
         window.__xmasMemoryFlush = function () { return memorySaveChain; };
@@ -1589,6 +1590,56 @@ h1 { word-break: break-word; }
                 window.XmasSyncMemoryPhotos();
             }
             return added;
+        };
+        function disposePhotoGroup(group) {
+            if (!group) return;
+            const meta = group.userData && group.userData.photo || {};
+            if (hdTextureCache.has(group)) {
+                const tex = hdTextureCache.get(group);
+                hdTextureCache.delete(group);
+                try { if (tex && tex.dispose) tex.dispose(); } catch (e) {}
+            }
+            hdTextureLoading.delete(group);
+            hdTextureFailed.delete(group);
+            group.traverse(function (obj) {
+                try { if (obj.geometry && obj.geometry.dispose) obj.geometry.dispose(); } catch (e) {}
+                const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
+                mats.forEach(function (mat) {
+                    try { if (mat.userData && mat.userData.lowMap && mat.userData.lowMap.dispose) mat.userData.lowMap.dispose(); } catch (e) {}
+                    try { if (mat.dispose) mat.dispose(); } catch (e) {}
+                });
+            });
+            ['src', 'hd'].forEach(function (key) {
+                const url = meta[key];
+                if (isBlobUrl(url)) { try { URL.revokeObjectURL(url); } catch (e) {} }
+            });
+            if (group.parent) group.parent.remove(group);
+        }
+        window.__xmasRemovePhotosAt = function (indices) {
+            const allPhotos = particleSystem.filter(function (p) { return p.type === 'PHOTO'; });
+            const wanted = new Set((Array.isArray(indices) ? indices : []).map(Number).filter(function (i) { return Number.isInteger(i) && i >= 0 && i < allPhotos.length; }));
+            if (!wanted.size) return 0;
+            const removing = allPhotos.filter(function (_p, i) { return wanted.has(i); });
+            const removingGroups = removing.map(function (p) { return p.mesh; });
+            if (STATE.mode === 'FOCUS' && removingGroups.indexOf(STATE.focusTarget) >= 0) setShape(STATE.focusReturnShape || 'tree');
+            removing.forEach(function (p) { disposePhotoGroup(p.mesh); });
+            particleSystem = particleSystem.filter(function (p) { return removing.indexOf(p) < 0; });
+            photoGroups = photoGroups.filter(function (g) { return removingGroups.indexOf(g) < 0; });
+            const removedSources = new Set(removing.map(function (p) { return p.mesh && p.mesh.userData && p.mesh.userData.photo && p.mesh.userData.photo.src; }));
+            selectedPhotos = selectedPhotos.filter(function (p) { return !p || removedSources.indexOf(p.src) < 0; });
+            if (STATE.mode === 'FOCUS' && STATE.focusTarget) {
+                const idx = photoGroups.indexOf(STATE.focusTarget);
+                if (idx < 0) setShape(STATE.focusReturnShape || 'tree');
+                else STATE.photoIndex = idx;
+            }
+            try { window.dispatchEvent(new CustomEvent('xmas:photoschange', { detail: { count: window.__xmasPhotoCount() } })); } catch (e) {}
+            emitFocusChange();
+            if (document.documentElement.classList.contains('xmas-started') && window.XmasSyncMemoryPhotos) window.XmasSyncMemoryPhotos();
+            return removing.length;
+        };
+        window.__xmasRemovePhotoAt = function (index) { return window.__xmasRemovePhotosAt([index]); };
+        window.__xmasRemoveAllPhotos = function () {
+            return window.__xmasRemovePhotosAt(particleSystem.filter(function (p) { return p.type === 'PHOTO'; }).map(function (_p, i) { return i; }));
         };
         window.__xmasPhotoCount = function () {
             return particleSystem.filter(p => p.type === 'PHOTO').length;
