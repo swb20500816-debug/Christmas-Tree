@@ -22,7 +22,7 @@
     "sourceAspect": 0.5625,
     "displayedAspect": 0.5625,
     "aspectErrorPercent": 0,
-    "previewDrawn": 10,
+    "previewDrawn": 12,
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\portrait-9x16-mobile.png",
     "runtime": {
@@ -173,7 +173,7 @@
     "sourceAspect": 1.7778,
     "displayedAspect": 1.7778,
     "aspectErrorPercent": 0,
-    "previewDrawn": 8,
+    "previewDrawn": 12,
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\landscape-16x9-mobile.png",
     "envelope": {

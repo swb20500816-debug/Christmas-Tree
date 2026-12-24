@@ -37,10 +37,11 @@
 - UI 清理：`syncPhotoBadge` 的 400ms 定时轮询改为 `xmas:photoschange` 事件驱动；`clearPreloadedDefaults` 已被复用；高清纹理缓存命中时移动到 Map 末尾，淘汰逻辑与 LRU 注释一致。
 - 信封背景：`src/envelope.js` 改为对真实的 7 个背景/界面层设置 `inert` 与 `aria-hidden`，关闭后全部解除；`?demo=1` 不再错误锁住主界面；`src/envelope.css` 移除不存在的 `xmas-tree` 选择器。
 - 工程化：`package.json` 增加 `test` 命令；`tests/verify-webcam-preview.mjs` 扩展为真实浏览器回归套件；新增 `netlify.toml`（publish=`public`、build=`pnpm build`、SW 不缓存）。
-- 构建验证：`pnpm build` 通过；`public/index.html` 184,209 字节，模块包 `public/app.3399497c87.js` 600,205 字节，`public/sw.js` 1,534 字节，共 18 个发布文件。
+- 构建验证：`pnpm build` 通过；`public/index.html` 184,668 字节，模块包 `public/app.3399497c87.js` 600,205 字节，`public/sw.js` 1,534 字节，共 18 个发布文件。
 - 自动回归：`pnpm test` 退出码 0。9:16 / 16:9 预览比例误差均 0%，MediaPipe 模型就绪；13 项运行时检查通过：摄像头关闭/重开、异步 Blob 编码、Blob 与高清 Blob 入库、恢复与发布格式转换、旧 data URL 迁移、事件驱动角标、模拟配额失败提示、重试保存、HUD 第 1/2 → 第 2/2、音乐关闭清预载与省流量不预载、发布超时按钮恢复、超限预检零网络请求。
 - 信封回归：正常入口锁定时有 7 个 inert 层，跳过信封后锁定类移除、inert 数量为 0、场景正常启动。结果见 `previews/webcam-preview-metrics.json` 和 `previews/runtime-regression-metrics.json`。
-- Netlify 预览：新建独立站点 `xmas-preview-swb-20261224`，没有覆盖已有后端站点 `xmas-friends-swb-iqvd`。最终生产部署 ID `6b2d178a2b64ffb7060ced13`，状态 `ready`。
+- Netlify 预览：新建独立站点 `xmas-preview-swb-20261224`，没有覆盖已有后端站点 `xmas-friends-swb-iqvd`。Netlify Free 会强制注入 “Powered by Netlify” 徽章，API 明确返回免费方案不能关闭；页面没有隐藏徽章，只在窄屏且检测到 `#nl-badge-frame` 时把底栏、形态栏、菜单、提示和聚焦 HUD 上移，避免遮挡功能。最终生产部署 ID `6b2d1ab4ffc46282ffcde3fd`，状态 `ready`。
 - 在线地址：`https://xmas-preview-swb-20261224.netlify.app`；管理页：`https://app.netlify.com/projects/xmas-preview-swb-20261224`；本次不可变部署地址与时间见 `deploy/deployment.json`。
-- 在线验收：首页 HTTP 200 且字节数 184,209、`app.3399497c87.js` HTTP 200、`sw.js` HTTP 200 并含版本、MediaPipe WASM HTTP 200 (`application/wasm`)；现有后端接口仍响应，未写入测试发布数据。
+- 在线验收：首页 HTTP 200、`app.3399497c87.js` HTTP 200、`sw.js` HTTP 200 并含版本、MediaPipe WASM HTTP 200 (`application/wasm`)；线上浏览器实测默认树形正常，底部「聚拢／照片／更多」完整显示在 Netlify 徽章上方，不再被其遮挡；现有后端接口仍响应，未写入测试发布数据。
+- GitHub 上传：独立分支 `codex/optimized-preview-20261224`，提交 `32b3d8e` 及后续 Netlify 徽章避让提交；路径保持在 `v2/codex-edits/`，没有改写 DeepSeek 原始 `v2/`。
 - 说明：Netlify 直传包是已构建的 `public/`，未上传源码、测试或 `node_modules`；`netlify.toml` 供以后连接 Git 自动构建时使用。
