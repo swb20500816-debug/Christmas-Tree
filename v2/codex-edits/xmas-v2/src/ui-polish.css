@@ -1024,3 +1024,13 @@ html.xmas-intro #xmas-shapes, html.xmas-ui-hidden #xmas-shapes { opacity: 0 !imp
   #xmas-shapes button { font-size: 10.5px; padding: 7px 6px; gap: 4px; }
   #xmas-shapes button svg { width: 12px; height: 12px; }
 }
+
+/* Netlify Free 会在页面右下角注入必须保留的 “Powered by Netlify” 徽章（约 64px 高）。
+   不隐藏徽章；只在它存在且会与居中的底部控件重叠的窄屏上，把操作栏和关联提示整体上移。 */
+@media (max-width: 720px) {
+  html:has(#nl-badge-frame) #xmas-dock { bottom: calc(82px + env(safe-area-inset-bottom)); }
+  html:has(#nl-badge-frame) #xmas-shapes { bottom: calc(148px + env(safe-area-inset-bottom)); }
+  html:has(#nl-badge-frame) #xmas-menu { bottom: calc(146px + env(safe-area-inset-bottom)); }
+  html:has(#nl-badge-frame) #xmas-toast { bottom: calc(196px + env(safe-area-inset-bottom)); }
+  html:has(#nl-badge-frame) #u-focus-hud { bottom: calc(202px + env(safe-area-inset-bottom)); }
+}
