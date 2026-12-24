@@ -26,7 +26,7 @@
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\portrait-9x16-mobile.png",
     "warmup": {
-      "elapsedMs": 4015,
+      "elapsedMs": 4006,
       "ready": true,
       "loading": false,
       "warmupStarted": true,
@@ -158,6 +158,21 @@
         "secondVisible": true,
         "hiddenAfterExit": true
       },
+      "gestureTune": {
+        "openBeforePinch": "SCATTER",
+        "clearsOpenThresholds": true,
+        "pinchWithStraightIndex": "FOCUS",
+        "straightIndexAngle": 180,
+        "focusedByStraightPinch": true,
+        "heldPinch": "FOCUS",
+        "releasedGesture": "SCATTER",
+        "justReleasedFlag": true,
+        "shieldDuration": 900,
+        "protectedAfterRelease": true,
+        "stillFocusedBeforeOpenHoldEnds": true,
+        "scatteredAfterDeliberateHold": true,
+        "detectIntervalMs": 170
+      },
       "music": {
         "beforePreloads": [
           "1"
@@ -185,7 +200,7 @@
         "successVisible": true,
         "formHidden": true,
         "title": "朋友专属页已制作完成",
-        "completedLink": "http://127.0.0.1:59381/?to=preview-timeout-test",
+        "completedLink": "http://127.0.0.1:60707/?to=preview-timeout-test",
         "linkClickableCard": true,
         "nfcBelowLink": true,
         "nfcText": "写入 NFC",
@@ -199,24 +214,24 @@
         "hasCompatibilityText": false,
         "storedRecord": {
           "slug": "preview-timeout-test",
-          "publishedAt": "2026-12-24T14:43:11.215Z"
+          "publishedAt": "2026-12-24T14:56:12.962Z"
         },
         "legacyCompletedKeyUntouched": true,
         "nfcRecord": {
           "recordType": "url",
-          "data": "http://127.0.0.1:59381/?to=preview-timeout-test"
+          "data": "http://127.0.0.1:60707/?to=preview-timeout-test"
         },
         "reopenedSuccess": true
       },
       "directShare": {
-        "displayedUrl": "http://127.0.0.1:59381/",
-        "expectedUrl": "http://127.0.0.1:59381/",
+        "displayedUrl": "http://127.0.0.1:60707/",
+        "expectedUrl": "http://127.0.0.1:60707/",
         "primaryText": "分享给朋友",
         "htmlButtonDisplay": "none",
-        "nativeUrl": "http://127.0.0.1:59381/",
+        "nativeUrl": "http://127.0.0.1:60707/",
         "nativeHasFiles": false,
         "nativeTitle": "圣诞树 · 通用页面",
-        "fallbackCopiedUrl": "http://127.0.0.1:59381/",
+        "fallbackCopiedUrl": "http://127.0.0.1:60707/",
         "fallbackToast": "当前浏览器不支持系统分享，已复制通用链接"
       }
     }

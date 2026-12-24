@@ -1166,8 +1166,8 @@ h1 { word-break: break-word; }
             try {
                 const mobileCam = /Android|iPhone|iPad|iPod|HarmonyOS|Mobile/i.test(navigator.userAgent || '') || Math.min(window.innerWidth, window.innerHeight) < 620;
                 const videoConstraints = mobileCam
-                    ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 20 } }
-                    : { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 24, max: 30 } };
+                    ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 24, max: 30 } }
+                    : { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 30, max: 30 } };
                 stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
             } catch (constraintErr) {
                 // 部分内置浏览器不支持 facingMode/frameRate 约束，退回最简单的视频请求。
@@ -1459,7 +1459,7 @@ h1 { word-break: break-word; }
         // 渲染分辨率与手势检测节流：遇到持续掉帧再逐级降分辨率；手势识别按实测耗时自适应间隔。
         const PERF = {
             pixelRatio: 1, maxPixelRatio: 1, minPixelRatio: 1, frameMs: 16.7, lastAdjustAt: 0, adjustments: 0,
-            detectInterval: IS_MOBILE ? 72 : 45, lastDetectMs: 0, detectFrames: 0,
+            detectInterval: IS_MOBILE ? 55 : 38, lastDetectMs: 0, detectFrames: 0,
             previewDrawn: 0, previewSkipped: 0, _lastNow: 0, pauseUntil: 0
         };
         function renderMaxPr() {
@@ -3433,10 +3433,17 @@ h1 { word-break: break-word; }
         let lastDetectTs = 0;
         let predictRunning = false;
         let predictGeneration = 0;
-        let gestureStable = null, gestureFrames = 0, gestureLatched = null;
+        let gestureStable = null, gestureFrames = 0, gestureStableAt = 0, gestureLatched = null;
         let gestureLastActionAt = 0;
         let pinchHeld = false;
-        const GESTURE_STABLE_FRAMES = 3;
+        let pinchJustReleased = false;
+        let pinchReleaseShieldUntil = 0;
+        const GESTURE_PINCH_RELEASE_MS = 900;
+        const GESTURE_TIMING = {
+            FOCUS: { frames: 2, ms: 70 },
+            SCATTER: { frames: 4, ms: 420 },
+            DEFAULT: { frames: 3, ms: 160 }
+        };
         const GESTURE_COOLDOWN_MS = 500;
         const GESTURE_LABELS = {
             SCATTER: '张手 · 散开',
@@ -3527,6 +3534,8 @@ h1 { word-break: break-word; }
         // 用 2D 归一化关键点（x 乘画幅比例统一 x/y 单位）：实测对真实手部照片比 3D worldLandmarks 稳定，
         // 世界坐标在抬掌/捏合时深度漂移明显；关节角用 MCP-PIP-TIP，捏合距离用掌长归一化。
         function classifyGesture(lm, aspect) {
+            const wasPinching = pinchHeld;
+            pinchJustReleased = false;
             const a = aspect || ((video && video.videoWidth && video.videoHeight) ? video.videoWidth / video.videoHeight : 4 / 3);
             const pts = (lm || []).map(function (p) {
                 return { x: p.x * a, y: p.y, z: 0 };
@@ -3565,17 +3574,22 @@ h1 { word-break: break-word; }
             const t5len = Math.hypot(t5a, t5b), t17len = Math.hypot(t17a, t17b);
             const thumbGap = (t5len < 1e-6 || t17len < 1e-6) ? 0 : Math.acos(Math.max(-1, Math.min(1, (t5a * t17a + t5b * t17b) / (t5len * t17len)))) * 180 / Math.PI;
             const thumbOpen = thumbRatio > 0.6 && thumbGap > 85;
-            // 捏合滞回：进入 <0.30、保持 <0.42、松开 >0.42。
-            pinchHeld = pinch < (pinchHeld ? 0.42 : 0.30) && indexOpen;
+            // 捏合优先级最高：只看拇指尖与食指尖距离，不再被食指 PIP 角度卡住。
+            // 进入 <0.34、保持 <0.48；松开时记录一次释放，供动作层开启防误触保护期。
+            pinchHeld = pinch < (pinchHeld ? 0.48 : 0.34);
+            if (wasPinching && !pinchHeld) pinchJustReleased = true;
+            // 展开必须同时满足：四根手指明显伸直（每指 >150°）且拇指充分远离食指。
+            const thumbClearlyOpen = thumbOpen && thumbRatio > 0.78 && thumbGap > 105;
+            const allFourClearlyOpen = extended === 4 && angles.every(function (ang) { return ang > 150; });
             let gesture = null;
             if (pinchHeld) gesture = 'FOCUS';
-            else if (extended >= 5 || (extended >= 3 && thumbOpen)) gesture = 'SCATTER';
+            else if (allFourClearlyOpen && thumbClearlyOpen) gesture = 'SCATTER';
             else if (extended === 4) gesture = 'HEART';
             else if (extended === 3) gesture = 'WREATH';
             else if (extended === 2) gesture = 'CLOUD';
             else if (extended === 1) gesture = 'TREE';
             else if (extended === 0 && curled >= 3) gesture = 'TREE';
-            return { extended: extended, curled: curled, angles: angles, palm: palm, pinch: pinch, indexOpen: indexOpen, thumbOpen: thumbOpen, thumbRatio: thumbRatio, gesture: gesture, world: false };
+            return { extended: extended, curled: curled, angles: angles, palm: palm, pinch: pinch, indexOpen: indexOpen, thumbOpen: thumbOpen, thumbClearlyOpen: thumbClearlyOpen, allFourClearlyOpen: allFourClearlyOpen, thumbRatio: thumbRatio, gesture: gesture, world: false };
         }
 
         function drawWebcamPreview(lm, gesture) {
@@ -3645,11 +3659,15 @@ h1 { word-break: break-word; }
             webcamCtx.fillText(label, w / 2, h - barHeight / 2);
         }
 
-        function resetGestureTracking() {
+        function resetGestureTracking(preservePinchRelease) {
+            if (preservePinchRelease && pinchHeld) pinchReleaseShieldUntil = performance.now() + GESTURE_PINCH_RELEASE_MS;
+            if (!preservePinchRelease) pinchReleaseShieldUntil = 0;
             gestureStable = null;
             gestureFrames = 0;
+            gestureStableAt = 0;
             gestureLatched = null;
             pinchHeld = false;
+            pinchJustReleased = false;
         }
 
         function isWebcamPreviewVisible() {
@@ -3666,14 +3684,32 @@ h1 { word-break: break-word; }
         // 逐帧防抖 + 触发锁存：同一个手势不松开不会重复触发，动作间隔至少 500ms。
         function handleGesture(gesture, now) {
             if (!STATE.interactionEnabled) return;
+            if (pinchJustReleased) {
+                // 松手后手型天然接近张开：锁定一段时间，不让释放动作被当成“展开”。
+                pinchJustReleased = false;
+                pinchReleaseShieldUntil = now + GESTURE_PINCH_RELEASE_MS;
+                gestureStable = null;
+                gestureFrames = 0;
+                gestureStableAt = 0;
+                gestureLatched = null;
+                return;
+            }
+            if (gesture !== 'FOCUS' && now < pinchReleaseShieldUntil) {
+                gestureStable = null;
+                gestureFrames = 0;
+                gestureStableAt = 0;
+                return;
+            }
             if (gesture !== gestureStable) {
                 gestureStable = gesture;
                 gestureFrames = gesture ? 1 : 0;
+                gestureStableAt = gesture ? now : 0;
             } else if (gesture) {
                 gestureFrames++;
             }
             if (!gesture) { gestureLatched = null; return; }
-            if (gesture === gestureLatched || gestureFrames < GESTURE_STABLE_FRAMES) return;
+            const timing = GESTURE_TIMING[gesture] || GESTURE_TIMING.DEFAULT;
+            if (gesture === gestureLatched || gestureFrames < timing.frames || now - gestureStableAt < timing.ms) return;
             if (now - gestureLastActionAt < GESTURE_COOLDOWN_MS) return;
             let acted = false, message = '';
             if (gesture === 'SCATTER') {
@@ -3711,15 +3747,18 @@ h1 { word-break: break-word; }
             }
         }
 
-        window.__xmasGestureClassify = function (lm, aspect, world) { pinchHeld = false; return classifyGesture(lm, aspect, world); };
+        window.__xmasGestureClassify = function (lm, aspect) { return classifyGesture(lm, aspect); };
         window.__xmasGestureHandle = handleGesture;
         window.__xmasGestureReset = resetGestureTracking;
+        window.__xmasGestureState = function () {
+            return { pinchHeld: pinchHeld, pinchJustReleased: pinchJustReleased, pinchReleaseShieldUntil: pinchReleaseShieldUntil, stable: gestureStable, frames: gestureFrames, stableAt: gestureStableAt, latched: gestureLatched, lastActionAt: gestureLastActionAt };
+        };
 
         async function predictWebcam(generation) {
             if (generation !== predictGeneration) return;
             try {
                 const now = performance.now();
-                // 只处理新的摄像头帧；手机默认约 14fps，检测耗时偏高时自动拉长间隔，避免阻塞主线程和渲染。
+                // 只处理新的摄像头帧；理想目标约 18–26fps，检测耗时偏高时自动拉长间隔，避免阻塞渲染。
                 if (video && video.readyState >= 2 && !document.hidden && now >= PERF.pauseUntil && video.currentTime !== lastVideoTime && now - lastDetectAt >= PERF.detectInterval) {
                     lastVideoTime = video.currentTime;
                     lastDetectAt = now;
@@ -3732,9 +3771,9 @@ h1 { word-break: break-word; }
                         PERF.lastDetectMs = detectCost; PERF.detectFrames++;
                         // 前几帧包含模型预热/显存初始化，不参与间隔自适应，避免一次卡顿把识别频率永久压低。
                         if (PERF.detectFrames > 3) {
-                            if (detectCost > 24) PERF.detectInterval = Math.min(170, PERF.detectInterval + 14);
-                            else if (detectCost < 11) PERF.detectInterval = Math.max(IS_MOBILE ? 70 : 45, PERF.detectInterval - 3);
-                            else if (detectCost > 17) PERF.detectInterval = Math.min(IS_MOBILE ? 120 : 70, PERF.detectInterval + 4);
+                            if (detectCost > 28) PERF.detectInterval = Math.min(170, PERF.detectInterval + 14);
+                            else if (detectCost < 13) PERF.detectInterval = Math.max(IS_MOBILE ? 50 : 34, PERF.detectInterval - 3);
+                            else if (detectCost > 20) PERF.detectInterval = Math.min(IS_MOBILE ? 120 : 70, PERF.detectInterval + 4);
                         }
                         const hits = (result && result.landmarks) ? result.landmarks : [];
                         if (hits.length > 0) {
@@ -3753,7 +3792,7 @@ h1 { word-break: break-word; }
                             DIAG.hand = false;
                             DIAG.gesture = '未检测到手';
                             STATE.hand.detected = false;
-                            resetGestureTracking();
+                            resetGestureTracking(true);
                             if (isWebcamPreviewVisible()) { drawWebcamPreview(null, null); PERF.previewDrawn++; } else { PERF.previewSkipped++; }
                         }
                     } else {

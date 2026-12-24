@@ -285,7 +285,7 @@ async function runRuntimeChecks(cdp) {
     out.retry = { errorCleared: window.__xmasMemorySaveError === '', hidden: retry.hidden, toast: document.getElementById('xmas-toast').textContent };
 
     // Focus HUD must update when pinch advances to the next photo while mode stays FOCUS.
-    const firePinch = (base) => { for (let i = 0; i < 3; i++) window.__xmasGestureHandle('FOCUS', base + i * 20); };
+    const firePinch = (base) => { for (let i = 0; i < 3; i++) window.__xmasGestureHandle('FOCUS', base + i * 80); };
     window.__xmasGestureReset(); firePinch(performance.now() + 10000); await wait(60);
     const hud = document.getElementById('u-focus-hud');
     const hudIndex = hud.querySelector('.u-focus-index');
@@ -294,6 +294,48 @@ async function runRuntimeChecks(cdp) {
     out.hud.second = hudIndex.textContent; out.hud.secondVisible = hud.classList.contains('show');
     window.__xmasSetShape('tree'); await wait(40);
     out.hud.hiddenAfterExit = !hud.classList.contains('show');
+
+    // Tuned gesture classifier: pinch dominates even with a straight index; scatter needs a clear open palm;
+    // releasing a pinch cannot trigger scatter during the protection window.
+    function syntheticHand(thumbTip) {
+      const p = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.9, z: 0 }));
+      p[0] = { x: 0.5, y: 0.9, z: 0 };
+      p[5] = { x: 0.4, y: 0.6, z: 0 }; p[6] = { x: 0.4, y: 0.5, z: 0 }; p[8] = { x: 0.4, y: 0.4, z: 0 };
+      p[9] = { x: 0.5, y: 0.6, z: 0 }; p[10] = { x: 0.5, y: 0.48, z: 0 }; p[12] = { x: 0.5, y: 0.36, z: 0 };
+      p[13] = { x: 0.56, y: 0.62, z: 0 }; p[14] = { x: 0.56, y: 0.5, z: 0 }; p[16] = { x: 0.56, y: 0.38, z: 0 };
+      p[17] = { x: 0.62, y: 0.66, z: 0 }; p[18] = { x: 0.62, y: 0.56, z: 0 }; p[20] = { x: 0.62, y: 0.46, z: 0 };
+      p[4] = { x: thumbTip.x, y: thumbTip.y, z: 0 };
+      return p;
+    }
+    const clearOpenHand = syntheticHand({ x: 0.25, y: 0.45 });
+    const straightIndexPinch = syntheticHand({ x: 0.4, y: 0.4 });
+    window.__xmasGestureReset();
+    const openBeforePinch = window.__xmasGestureClassify(clearOpenHand, 1);
+    const pinchWithStraightIndex = window.__xmasGestureClassify(straightIndexPinch, 1);
+    const tuneNow = performance.now() + 50000;
+    window.__xmasGestureHandle('FOCUS', tuneNow);
+    window.__xmasGestureHandle('FOCUS', tuneNow + 90);
+    const focusedByStraightPinch = window.__xmasGetMode() === 'FOCUS';
+    const heldPinch = window.__xmasGestureClassify(straightIndexPinch, 1);
+    const releasedAsOpen = window.__xmasGestureClassify(clearOpenHand, 1);
+    const justReleasedFlag = window.__xmasGestureState().pinchJustReleased;
+    window.__xmasGestureHandle(releasedAsOpen.gesture, tuneNow + 300);
+    const shieldUntil = window.__xmasGestureState().pinchReleaseShieldUntil;
+    for (let t = 400; t <= 1100; t += 100) window.__xmasGestureHandle('SCATTER', tuneNow + t);
+    const protectedAfterRelease = window.__xmasGetMode() === 'FOCUS';
+    for (let t = 1200; t <= 1600; t += 100) window.__xmasGestureHandle('SCATTER', tuneNow + t);
+    const stillFocusedBeforeOpenHoldEnds = window.__xmasGetMode() === 'FOCUS';
+    window.__xmasGestureHandle('SCATTER', tuneNow + 1700);
+    const scatteredAfterDeliberateHold = window.__xmasGetMode() === 'SCATTER';
+    const gesturePerf = window.__xmasPerf();
+    out.gestureTune = {
+      openBeforePinch: openBeforePinch.gesture, clearsOpenThresholds: openBeforePinch.allFourClearlyOpen && openBeforePinch.thumbClearlyOpen,
+      pinchWithStraightIndex: pinchWithStraightIndex.gesture, straightIndexAngle: pinchWithStraightIndex.angles[0],
+      focusedByStraightPinch, heldPinch: heldPinch.gesture, releasedGesture: releasedAsOpen.gesture, justReleasedFlag,
+      shieldDuration: shieldUntil - (tuneNow + 300), protectedAfterRelease, stillFocusedBeforeOpenHoldEnds, scatteredAfterDeliberateHold,
+      detectIntervalMs: gesturePerf.detectInterval,
+    };
+    window.__xmasGestureReset(); window.__xmasSetShape('tree');
 
     // Save-Data: normal connection preloads next track; turning music off clears it; turning on under Save-Data does not preload next.
     const connection = window.__testConnection;
@@ -594,6 +636,7 @@ if (runtime) {
     ['quota error surfaced', runtime.quotaFailure.ok === false && runtime.quotaFailure.errorName === 'QuotaExceededError' && runtime.quotaFailure.retryVisible && runtime.quotaFailure.toastIsError],
     ['retry save', runtime.retry.errorCleared && runtime.retry.hidden],
     ['focus HUD', runtime.hud.first === '第 1 / 2 张' && runtime.hud.firstVisible && runtime.hud.second === '第 2 / 2 张' && runtime.hud.secondVisible && runtime.hud.hiddenAfterExit],
+    ['pinch priority and release protection', runtime.gestureTune.openBeforePinch === 'SCATTER' && runtime.gestureTune.clearsOpenThresholds && runtime.gestureTune.pinchWithStraightIndex === 'FOCUS' && runtime.gestureTune.straightIndexAngle > 150 && runtime.gestureTune.focusedByStraightPinch && runtime.gestureTune.heldPinch === 'FOCUS' && runtime.gestureTune.justReleasedFlag && runtime.gestureTune.shieldDuration === 900 && runtime.gestureTune.protectedAfterRelease && runtime.gestureTune.stillFocusedBeforeOpenHoldEnds && runtime.gestureTune.scatteredAfterDeliberateHold],
     ['music preload policy', runtime.music.beforePreloads.includes('1') && runtime.music.offPreloads.length === 0 && runtime.music.slowPreloads.length === 0],
     ['publish timeout', runtime.publishTimeout.fetches === 1 && !runtime.publishTimeout.buttonDisabled && runtime.publishTimeout.buttonText.includes('发布') && runtime.publishTimeout.toast.includes('超时') && runtime.publishTimeout.toastIsError],
     ['publish oversize preflight', runtime.publishOversize.fetchesBefore === runtime.publishOversize.fetchesAfter && !runtime.publishOversize.buttonDisabled && runtime.publishOversize.toast.includes('5.5 MB')],
