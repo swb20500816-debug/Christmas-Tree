@@ -220,7 +220,6 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-friend-final-nfc:hover:not(:disabled) { filter: brightness(1.05); }
 .xmas-friend-final-nfc:active:not(:disabled) { transform: scale(.985); }
 .xmas-friend-final-nfc:disabled { opacity: .62; cursor: wait; }
-.xmas-friend-success .xmas-friend-nfc-hint { margin: 0 !important; text-align: center; }
 /* 专属页固定内容：隐藏会改动内容或导出的入口 */
 html.xmas-fixed-profile [data-xmas-action="edit-letter"],
 html.xmas-fixed-profile [data-xmas-action="friend-export"],

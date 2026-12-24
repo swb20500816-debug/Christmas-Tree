@@ -232,7 +232,27 @@
   var friendSuccessNfc = document.getElementById('xmas-friend-success-nfc');
   var friendModalTitle = document.getElementById('xmas-friend-title');
   var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
-  var publishedSlug = '';
+  var FRIEND_COMPLETED_KEY = 'xmas-v2-friend-completed-v1';
+  function readCompletedFriendRecord() {
+    try {
+      var stored = JSON.parse(localStorage.getItem(FRIEND_COMPLETED_KEY) || 'null');
+      if (!stored || !FRIEND_SLUG_RE.test(String(stored.slug || ''))) return null;
+      var publishedAt = Date.parse(stored.publishedAt || '');
+      if (!isFinite(publishedAt) || Date.now() - publishedAt > 365 * 86400000) {
+        localStorage.removeItem(FRIEND_COMPLETED_KEY);
+        return null;
+      }
+      return { slug: stored.slug, publishedAt: stored.publishedAt };
+    } catch (e) { return null; }
+  }
+  function rememberCompletedFriend(slug) {
+    try { localStorage.setItem(FRIEND_COMPLETED_KEY, JSON.stringify({ slug: slug, publishedAt: new Date().toISOString() })); } catch (e) {}
+  }
+  function forgetCompletedFriend() {
+    try { localStorage.removeItem(FRIEND_COMPLETED_KEY); } catch (e) {}
+  }
+  var completedFriendRecord = readCompletedFriendRecord();
+  var publishedSlug = completedFriendRecord ? completedFriendRecord.slug : '';
   function profileApiBase() {
     var override = window.XMAS_PROFILE_API_OVERRIDE;
     if (typeof override === 'string') return override.replace(/\/+$/, '');
@@ -251,6 +271,7 @@
     var url = friendLinkUrl();
     if (publishedSlug && friendSlugValue() !== publishedSlug) {
       publishedSlug = '';
+      forgetCompletedFriend();
     }
     return url;
   }
@@ -270,6 +291,7 @@
   }
   function showFriendSuccessView(slug) {
     publishedSlug = slug || friendSlugValue();
+    rememberCompletedFriend(publishedSlug);
     var url = friendLinkUrl();
     if (friendFinalLink) friendFinalLink.textContent = url || '—';
     if (friendFormView) friendFormView.hidden = true;
@@ -279,7 +301,7 @@
   function openFriendModal() {
     if (window.__xmasFriendProfile) return;
     if (!friendModal) return;
-    if (friendSlug && !friendSlug.value) friendSlug.value = defaultFriendSlug();
+    if (friendSlug && !friendSlug.value) friendSlug.value = publishedSlug || defaultFriendSlug();
     if (friendLetter) {
       var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
       if (!current) { var li = document.getElementById('letter-input'); current = li ? li.value : ''; }
