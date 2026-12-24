@@ -26,7 +26,7 @@
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\portrait-9x16-mobile.png",
     "warmup": {
-      "elapsedMs": 3928,
+      "elapsedMs": 4015,
       "ready": true,
       "loading": false,
       "warmupStarted": true,
@@ -127,7 +127,9 @@
         "restoredBlob": true,
         "restoredObjectUrl": true,
         "transferCount": 2,
-        "transferIsJpegDataUrl": true
+        "transferIsJpegDataUrl": true,
+        "namespacedLetter": true,
+        "legacyLetterKeyUntouched": true
       },
       "legacyMigration": {
         "runtimeObjectUrl": true,
@@ -183,7 +185,7 @@
         "successVisible": true,
         "formHidden": true,
         "title": "朋友专属页已制作完成",
-        "completedLink": "http://127.0.0.1:53651/?to=preview-timeout-test",
+        "completedLink": "http://127.0.0.1:59381/?to=preview-timeout-test",
         "linkClickableCard": true,
         "nfcBelowLink": true,
         "nfcText": "写入 NFC",
@@ -192,10 +194,30 @@
           "xmas-friend-success-copy",
           "xmas-friend-success-nfc"
         ],
+        "visibleNfcButtons": 1,
+        "visibleHintCount": 0,
+        "hasCompatibilityText": false,
+        "storedRecord": {
+          "slug": "preview-timeout-test",
+          "publishedAt": "2026-12-24T14:43:11.215Z"
+        },
+        "legacyCompletedKeyUntouched": true,
         "nfcRecord": {
           "recordType": "url",
-          "data": "http://127.0.0.1:53651/?to=preview-timeout-test"
-        }
+          "data": "http://127.0.0.1:59381/?to=preview-timeout-test"
+        },
+        "reopenedSuccess": true
+      },
+      "directShare": {
+        "displayedUrl": "http://127.0.0.1:59381/",
+        "expectedUrl": "http://127.0.0.1:59381/",
+        "primaryText": "分享给朋友",
+        "htmlButtonDisplay": "none",
+        "nativeUrl": "http://127.0.0.1:59381/",
+        "nativeHasFiles": false,
+        "nativeTitle": "圣诞树 · 通用页面",
+        "fallbackCopiedUrl": "http://127.0.0.1:59381/",
+        "fallbackToast": "当前浏览器不支持系统分享，已复制通用链接"
       }
     }
   },
@@ -222,7 +244,7 @@
     "sourceAspect": 1.7778,
     "displayedAspect": 1.7778,
     "aspectErrorPercent": 0,
-    "previewDrawn": 11,
+    "previewDrawn": 14,
     "model": "GPU 就绪",
     "screenshot": "H:\\deepseek-harness\\default-workspace\\xmas-v2\\codex-edits\\previews\\landscape-16x9-mobile.png",
     "envelope": {
@@ -231,7 +253,8 @@
         "dockInert": true,
         "canvasInert": true,
         "uiInert": true,
-        "inertCount": 7
+        "inertCount": 7,
+        "setupAbsent": true
       },
       "released": {
         "envelopeHidden": true,
@@ -240,7 +263,7 @@
         "canvasInert": false,
         "uiInert": false,
         "inertCount": 0,
-        "setupVisible": false,
+        "setupAbsent": true,
         "sceneStarted": true
       }
     }

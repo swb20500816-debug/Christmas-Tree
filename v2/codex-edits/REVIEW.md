@@ -86,3 +86,61 @@
 ## 已经做得较好的部分
 
 现有代码已有自适应 WebGL 像素比、手势检测耗时自适应节流、高清纹理数量上限、照片解码前后释放 Object URL、串行化本机保存、哈希化应用脚本和 Service Worker 分层缓存。后续优化建议沿用这些机制，优先处理会造成卡顿、数据丢失、资源不释放或状态错误的问题。
+
+---
+
+# 第二轮代码审查（移除设置页、精简朋友页、手机分享之后）
+
+> 实施更新：其中“同域存储串站”和“设置页隐藏后死代码冗余”两项已在主站提交 `eead226` 处理：本机数据迁入 `xmas-codex-v1:*` 独立命名空间；隐藏设置页 DOM、处理器、增强脚本与废弃 CSS 已删除，首页减少约 19KB。其余条目保留为后续候选。
+
+审查范围：当前 `codex-edits/xmas-v2/src` 与最新构建。新增功能已通过自动回归，但连续改版后出现以下值得优先处理的问题。
+
+## P1：同一 GitHub Pages 域名下的存储会串站
+
+证据：`src/page.html` 使用固定 `xmas-v2-memory-letter-v1`、`xmas-v2-memory`、`xmas-v2-render-quality`、`xmas-v2-friend-cache-v1`；`src/v2.js` 使用 `xmas-v2-friend-completed-v1`。浏览器按 origin 隔离，而 `swb20500816-debug.github.io/Christmas-Tree/` 与 `/Christmas-Tree-Codex-Preview/` 同属一个 origin，因此两个 Pages 项目共享 localStorage 和 IndexedDB。
+
+影响：原站保存的照片/信件可能出现在预览站；预览站写入的新 Blob 格式记录，旧站代码只认 data URL，可能表现为“照片消失”。完成专属页标识也会跨项目出现。
+
+建议：统一封装 storage namespace，以 `location.host + basePath` 或明确的 appId 生成 key/DB 名；只对正式站点执行一次旧 key 迁移。预览站用独立 namespace，避免污染原站。
+
+## P1：去掉设置页后，音乐自动播放可能失去用户手势上下文
+
+证据：`src/v2.js:37-40` 在信封关闭事件里调用 `__xmasStartWithoutSetup`；信封关闭动画约 520ms 后才派发事件（`src/envelope.js`）。`src/page.html:999` 在该异步事件里调用 `startDefaultMusic()`，已经离开最初点击的同步调用栈。iOS Safari / 部分 Android 浏览器会拒绝非手势触发的 `audio.play()`。现有全局 pointerdown 只能在用户下一次触摸时补播，因此第一次入树可能没有音乐。
+
+建议：暴露受控的 `window.__xmasPrearmMusicFromGesture`，在信封「收下祝福」和「直接看圣诞树」的 `pointerdown/click` 同步调用，只启动音频；`startWithoutSetup` 复用已启动的播放器。增加模拟 `play()` `NotAllowedError` 的回归。
+
+## P1：入树前恢复大容量照片时没有进度反馈
+
+证据：`__xmasStartWithoutSetup` 先 `await __xmasMemoryReady`，然后才设置 `started=true` 和 `xmas-started`。恢复路径会把旧 data URL 转 Blob 并生成 Object URL；20 张大图时可能耗时明显。设置页移除后没有“已恢复照片”的可见准备阶段，信封已关闭而树控件仍未出现。
+
+建议：进入时立即显示轻量“正在恢复本机照片 3/20…”提示；或先启动场景与树，再异步逐张挂载恢复照片，全部完成后淡入。记录恢复耗时作为性能指标。
+
+## P2：设置页只被隐藏，大量死代码和样式仍被打包
+
+证据：`#setup-screen` 仍保留完整 DOM；`handleSetupFiles`、`clearSetupPhotos`、`photoTask`、`window.__xmasShowSetup` 基本成了兼容占位；`ui-polish.js:150-164` 每次加载仍给隐藏设置页注入字数统计、页脚、音乐卡片。`v2.css` / `ui-polish.css` 还保留已删除的 `.xmas-friend-published`、`.xmas-friend-link-row`、`.xmas-share-file` 等样式。
+
+建议：把隐藏 textarea 背后的当前信件状态改为普通 JS 变量/`XMAS` 数据对象，移除隐藏设置页 DOM 和只服务旧流程的处理器；清理无引用 CSS。预计能缩小 `index.html`、减少启动时 DOM 操作，并让入口逻辑更直观。
+
+## P2：朋友完成态只保存一个标识，无法从界面制作第二个
+
+证据：`FRIEND_COMPLETED_KEY` 只保存单个 `{slug,publishedAt}`，完成后重新打开始终回到同一完成视图，界面上没有“制作新的专属页”。365 天内若要给另一位朋友制作新页，只能清 localStorage 或换浏览器。
+
+建议：若产品只需要一条，把它写明为“最近一次分享”；若允许制作多条，增加一个低调的「制作新的」文字入口，并保存已完成列表而不是单个记录。
+
+## P2：后台预热会为未开启摄像头的访客下载约 16MB
+
+证据：`scheduleGestureWarmup` 在用户任意一次 `pointerdown` 后调用 `ensureHandLandmarker()`。虽然正确跳过了 `saveData` 和 2g/3g，但普通 4G/计量 Wi-Fi 仍会自动下载约 16MB WASM 与模型。
+
+建议：把预热改成用户主动意图，例如第一次打开手势指南、设置项可见达到一定时间、或明确点“预先加载”；或者先用小型状态提示告知可开启。保留当前分段进度，后续开启体验已经明显改善。
+
+## P2：三个发布位置已经出现版本漂移
+
+证据：最新设置页移除与手机网址分享只更新到 GitHub Pages 预览仓库；Netlify 备用站仍停留在较早构建；`Christmas-Tree` 优化分支的远程源码也可能晚于预览仓库。文档里的部署记录以 GitHub Pages 为准，但备用站名称仍叫 preview，容易误用。
+
+建议：确定唯一权威来源。短期删除或明确标记旧 Netlify 站；长期用 GitHub Actions 在推送到优化分支后自动构建并发布 Pages，避免手工同步多个位置。
+
+## 已保持得较好的部分
+
+- 原生分享优先发送 URL，且不携带 files；无 Web Share 时自动复制，手机隐藏 HTML 下载，方向正确。
+- 朋友专属页完成态可见元素只有关闭、完成链接、一个 NFC，符合极简分享目标。
+- 照片 Blob 管线、失败重试、摄像头关闭/释放、阶段进度、发布超时与预检均有自动回归，后续改动可继续沿用 `pnpm test`。

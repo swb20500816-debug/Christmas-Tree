@@ -132,37 +132,6 @@
     created.push(x);
   });
 
-  /* ---------- 3. 设置页：字数统计 / 音乐卡片化 ---------- */
-  var letterInput = doc.getElementById('letter-input');
-  if (letterInput) {
-    var meta = el('div', 'u-field-meta');
-    letterInput.insertAdjacentElement('afterend', meta);
-    created.push(meta);
-    function syncLetterCount() {
-      var n = (letterInput.value || '').trim().length;
-      meta.textContent = n + ' / 800 字';
-      meta.classList.toggle('is-full', n >= 800);
-    }
-    letterInput.addEventListener('input', syncLetterCount);
-    syncLetterCount();
-  }
-  var startBtn = doc.getElementById('start-btn');
-  var setupOptional = doc.querySelector('#setup-screen .setup-optional');
-  if (startBtn && setupOptional && !doc.querySelector('.u-setup-footer')) {
-    var footer = el('div', 'u-setup-footer');
-    startBtn.parentNode.insertBefore(footer, startBtn);
-    footer.appendChild(startBtn);
-    footer.appendChild(setupOptional);
-    created.push(footer);
-  }
-  var musicNote = doc.querySelector('#setup-screen .setup-music-note');
-  if (musicNote && !musicNote.querySelector('.u-track')) {
-    musicNote.textContent = '';
-    musicNote.appendChild(el('div', 'u-track', '《Last Christmas》'));
-    musicNote.appendChild(el('div', 'u-track', '《All I Want for Christmas Is You》'));
-          musicNote.appendChild(el('div', 'u-music-hint', '进入后自动循环播放，可在圣诞树界面「更多」中开启或关闭背景音乐。'));
-  }
-
   /* ---------- 4. 加载页：阶段进度 ---------- */
   var loader = doc.getElementById('system-loader');
   if (loader && !loader.querySelector('.u-loader-steps')) {
@@ -237,11 +206,6 @@
     try {
       if (window.__xmasPhotoCount) { count = window.__xmasPhotoCount(); known = true; }
     } catch (e) {}
-    if (!known) {
-      var setupBtn = doc.getElementById('photo-btn');
-      var m = setupBtn && /已选\s*(\d+)/.exec(setupBtn.textContent || '');
-      if (m) { count = parseInt(m[1], 10) || 0; known = true; }
-    }
     if (known || !photoBtn.hasAttribute('data-photo-count')) {
       photoBtn.setAttribute('data-photo-count', String(count));
     }

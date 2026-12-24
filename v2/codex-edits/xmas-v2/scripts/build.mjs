@@ -254,11 +254,12 @@ for (const [label, needle] of [
   ['本机保存重试入口', 'id="xmas-retry-memory"'],
   ['独立照片管线脚本', 'id="xmas-photo-pipeline-script"'],
   ['高清照片', 'XMAS_PHOTO_HD_MAX_SIDE=1920'],
-  ['信件正文输入', 'id="letter-input"'],
+  ['默认信件数据源', 'id="xmas-default-letter-data"'],
   ['朋友专属页菜单', 'data-xmas-action="friend-export"'],
   ['直接分享菜单', 'data-xmas-action="share-generic"'],
   ['直接分享弹窗', 'id="xmas-share-modal"'],
-  ['通用页分享入口', '圣诞树.html'],
+  ['通用页复制链接入口', 'id="xmas-share-copy"'],
+  ['移动端系统分享', 'navigator.share'],
   ['朋友专属完成态', 'id="xmas-friend-success-view"'],
   ['朋友专属完成链接', 'id="xmas-friend-final-link"'],
   ['朋友专属 NFC 写入', 'id="xmas-friend-success-nfc"'],
@@ -269,7 +270,7 @@ for (const [label, needle] of [
   ['Service Worker 注册', 'serviceWorker'],
   ['UI 增强样式', 'id="xmas-ui-polish-style"'],
   ['UI 增强脚本', 'id="xmas-ui-polish-script"'],
-  ['UI 增强应用名', 'u-setup-footer'],
+  ['UI 增强菜单标题', 'u-menu-head'],
 ]) {
   if (!allCode.includes(needle)) throw new Error(`缺少 ${label}：${needle}`);
 }
@@ -281,6 +282,9 @@ for (const [label, needle] of [
   ['经典版文案', '经典版'],
   ['旧照片查看器', 'xmas-viewer'],
   ['自动跳转经典版', "location.replace('./classic"],
+  ['旧圣诞设置页', 'id="setup-screen"'],
+  ['旧设置页上传脚本', 'handleSetupFiles'],
+  ['旧设置页增强样式', 'u-setup-footer'],
 ]) {
   if (allCode.includes(needle)) throw new Error(`仍包含 ${label}：${needle}`);
 }

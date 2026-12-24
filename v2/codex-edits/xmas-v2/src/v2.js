@@ -32,21 +32,11 @@
     if (retryBtn) retryBtn.addEventListener('click', function () { window.location.reload(); }, { once: true });
   };
 
-  /* ---------- 1. 信封与设置页衔接 ---------- */
+  /* ---------- 1. 信封结束后直接进入圣诞树（不再展示独立设置页） ---------- */
   var env = document.getElementById('xmas-envelope');
-  var skipRequested = false;
-  var skipBtn = env && env.querySelector('[data-envelope-skip]');
-  if (skipBtn) {
-    skipBtn.addEventListener('click', function () { skipRequested = true; }, true);
-  }
   document.addEventListener('xmas:envelope-closed', function () {
     docEl.classList.remove('xmas-envelope-locked');
-    if (skipRequested) {
-      skipRequested = false;
-      if (window.__xmasStartWithoutSetup) window.__xmasStartWithoutSetup();
-    } else if (window.__xmasShowSetup) {
-      window.__xmasShowSetup();
-    }
+    if (window.__xmasStartWithoutSetup) window.__xmasStartWithoutSetup();
   });
   if (window.__xmasDemo) {
     if (env) { env.hidden = true; env.style.display = 'none'; }
@@ -55,8 +45,8 @@
   }
   window.addEventListener('load', function () {
     setTimeout(function () {
-      if (env && !window.__xmasEnvelopeReady && !window.__xmasDemo && window.__xmasShowSetup) {
-        window.__xmasShowSetup();
+      if (env && !window.__xmasEnvelopeReady && !window.__xmasDemo && window.__xmasStartWithoutSetup) {
+        window.__xmasStartWithoutSetup();
       }
     }, 1600);
   });
@@ -183,10 +173,6 @@
     if (window.__xmasFriendProfile) return;
     if (!modal || !letterEdit) return;
     var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
-    if (!current) {
-      var li = document.getElementById('letter-input');
-      current = li ? li.value : '';
-    }
     letterEdit.value = current;
     modal.hidden = false;
     setTimeout(function () { letterEdit.focus(); try { letterEdit.setSelectionRange(letterEdit.value.length, letterEdit.value.length); } catch (e) {} }, 60);
@@ -199,8 +185,6 @@
     var value = (letterEdit.value || '').trim().slice(0, 800);
     if (!value) { toast('信纸正文不能为空'); return; }
     if (window.XmasSaveLetter) window.XmasSaveLetter(value);
-    var li = document.getElementById('letter-input');
-    if (li) li.value = value;
     closeLetterModal();
     toast('信件祝福语已更新');
   }
@@ -232,14 +216,20 @@
   var friendSuccessNfc = document.getElementById('xmas-friend-success-nfc');
   var friendModalTitle = document.getElementById('xmas-friend-title');
   var FRIEND_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$/;
-  var FRIEND_COMPLETED_KEY = 'xmas-v2-friend-completed-v1';
+  var FRIEND_COMPLETED_KEY = 'xmas-codex-v1:friend-completed';
+  var LEGACY_FRIEND_COMPLETED_KEY = 'xmas-v2-friend-completed-v1';
   function readCompletedFriendRecord() {
     try {
-      var stored = JSON.parse(localStorage.getItem(FRIEND_COMPLETED_KEY) || 'null');
+      var raw = localStorage.getItem(FRIEND_COMPLETED_KEY);
+      if (raw === null) {
+        raw = localStorage.getItem(LEGACY_FRIEND_COMPLETED_KEY);
+        if (raw !== null) localStorage.setItem(FRIEND_COMPLETED_KEY, raw);
+      }
+      var stored = JSON.parse(raw || 'null');
       if (!stored || !FRIEND_SLUG_RE.test(String(stored.slug || ''))) return null;
       var publishedAt = Date.parse(stored.publishedAt || '');
       if (!isFinite(publishedAt) || Date.now() - publishedAt > 365 * 86400000) {
-        localStorage.removeItem(FRIEND_COMPLETED_KEY);
+        localStorage.setItem(FRIEND_COMPLETED_KEY, '');
         return null;
       }
       return { slug: stored.slug, publishedAt: stored.publishedAt };
@@ -249,7 +239,7 @@
     try { localStorage.setItem(FRIEND_COMPLETED_KEY, JSON.stringify({ slug: slug, publishedAt: new Date().toISOString() })); } catch (e) {}
   }
   function forgetCompletedFriend() {
-    try { localStorage.removeItem(FRIEND_COMPLETED_KEY); } catch (e) {}
+    try { localStorage.setItem(FRIEND_COMPLETED_KEY, ''); } catch (e) {}
   }
   var completedFriendRecord = readCompletedFriendRecord();
   var publishedSlug = completedFriendRecord ? completedFriendRecord.slug : '';
@@ -304,7 +294,6 @@
     if (friendSlug && !friendSlug.value) friendSlug.value = publishedSlug || defaultFriendSlug();
     if (friendLetter) {
       var current = window.XmasGetLetter ? window.XmasGetLetter() : '';
-      if (!current) { var li = document.getElementById('letter-input'); current = li ? li.value : ''; }
       friendLetter.value = current;
     }
     if (friendNote) {
@@ -428,12 +417,28 @@
       copyLink(link, '朋友专属链接已复制');
     });
   }
+  function legacyCopyLink(link) {
+    try {
+      var input = document.createElement('textarea');
+      input.value = link;
+      input.setAttribute('readonly', '');
+      input.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(input);
+      input.focus(); input.select(); input.setSelectionRange(0, input.value.length);
+      var ok = document.execCommand && document.execCommand('copy');
+      input.remove();
+      return !!ok;
+    } catch (e) { return false; }
+  }
   function copyLink(link, okMessage) {
+    var done = function () { toast(okMessage); };
+    var fallback = function () {
+      if (legacyCopyLink(link)) done();
+      else toast('复制失败，请长按链接手动复制');
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(function () { toast(okMessage); }).catch(function () { toast('复制失败，请长按链接手动复制'); });
-    } else {
-      toast('当前浏览器不支持自动复制，请长按链接手动复制');
-    }
+      navigator.clipboard.writeText(link).then(done).catch(fallback);
+    } else fallback();
   }
   function writeNfcLink(url, btn) {
     if (!url) { toast('请先填写有效的专属标识'); return; }
@@ -474,6 +479,8 @@
   var shareModal = document.getElementById('xmas-share-modal');
   var shareCancelBtn = document.getElementById('xmas-share-cancel');
   var shareSaveBtn = document.getElementById('xmas-share-save');
+  var shareCopyBtn = document.getElementById('xmas-share-copy');
+  var shareUrlEl = document.getElementById('xmas-share-url');
   var shareWechatBtn = document.getElementById('xmas-share-wechat');
   var SHARE_FILE_NAME = '圣诞树.html';
   function sharePageUrl() {
@@ -518,8 +525,9 @@
   function openShareModal() {
     if (window.__xmasFriendProfile) return;
     if (!shareModal) return;
+    if (shareUrlEl) shareUrlEl.textContent = sharePageUrl();
     shareModal.hidden = false;
-    setTimeout(function () { if (shareSaveBtn) shareSaveBtn.focus(); }, 60);
+    setTimeout(function () { if (shareWechatBtn) shareWechatBtn.focus(); else if (shareSaveBtn) shareSaveBtn.focus(); }, 60);
   }
   function closeShareModal() {
     if (shareModal) shareModal.hidden = true;
@@ -528,44 +536,46 @@
   if (shareModal) {
     shareModal.addEventListener('click', function (e) { if (e.target === shareModal) closeShareModal(); });
   }
+  function shareGenericPage() {
+    var url = sharePageUrl();
+    var notify = window.XmasToast || toast;
+    var btn = shareWechatBtn;
+    if (typeof navigator.share === 'function') {
+      if (btn) btn.disabled = true;
+      var restore = function () { if (btn) btn.disabled = false; };
+      try {
+        Promise.resolve(navigator.share({
+          title: '圣诞树 · 通用页面',
+          text: '点开这棵圣诞树，一起收藏今年的星光与祝福。',
+          url: url
+        })).then(function () {
+          restore();
+          notify('已打开发送面板，请选择要分享的朋友');
+        }).catch(function (err) {
+          restore();
+          if (err && err.name === 'AbortError') return;
+          copyLink(url, '系统分享不可用，已复制通用链接');
+        });
+      } catch (err) {
+        restore();
+        copyLink(url, '系统分享不可用，已复制通用链接');
+      }
+      return;
+    }
+    // 微信内置浏览器、部分旧手机没有 Web Share：直接复制网址，不再依赖 HTML 下载。
+    copyLink(url, '当前浏览器不支持系统分享，已复制通用链接');
+  }
+  if (shareWechatBtn) shareWechatBtn.addEventListener('click', shareGenericPage);
+  if (shareCopyBtn) shareCopyBtn.addEventListener('click', function () {
+    copyLink(sharePageUrl(), '通用页面链接已复制');
+  });
+  // 桌面浏览器可选备用：下载一个很小的跳转 HTML；手机端 CSS 会隐藏此按钮。
   if (shareSaveBtn) {
     shareSaveBtn.addEventListener('click', function () {
       saveShareFile();
-      toast('已保存「' + SHARE_FILE_NAME + '」，请在微信里作为文件发给好友');
+      toast('已下载「' + SHARE_FILE_NAME + '」，可发送给好友');
     });
   }
-  if (shareWechatBtn) {
-    shareWechatBtn.addEventListener('click', function () {
-      var html = buildShareHtml();
-      var file = null;
-      try { file = new File([String.fromCharCode(0xFEFF), html], SHARE_FILE_NAME, { type: 'text/html' }); } catch (e) {}
-      var canShareFiles = false;
-      try {
-        canShareFiles = !!(file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] }));
-      } catch (e) {}
-      if (canShareFiles) {
-        shareWechatBtn.disabled = true;
-        var restore = function () { shareWechatBtn.disabled = false; };
-        try {
-          navigator.share({ files: [file], title: '圣诞树 · 通用页面', text: '点开这个 HTML 文件，进入通用圣诞树页面' }).then(function () {
-            toast('已打开发送面板，请选择微信好友发送');
-          }).catch(function (err) {
-            if (err && err.name === 'AbortError') { restore(); return; }
-            saveShareFile();
-            toast('无法调起系统分享，已保存 HTML 文件，请在微信里发给好友');
-          }).then(restore, restore);
-        } catch (e) {
-          saveShareFile();
-          toast('无法调起系统分享，已保存 HTML 文件，请在微信里发给好友');
-          restore();
-        }
-        return;
-      }
-      saveShareFile();
-      toast('已保存「' + SHARE_FILE_NAME + '」，请在微信里作为文件发给好友');
-    });
-  }
-
   /* ---------- 5.1 手势指南弹窗 ---------- */
   var gestureModal = document.getElementById('xmas-gesture-modal');
   var gestureCloseBtn = document.getElementById('xmas-gesture-close');

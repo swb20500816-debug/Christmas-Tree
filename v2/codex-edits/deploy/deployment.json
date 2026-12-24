@@ -4,14 +4,14 @@
   "site_url": "https://xmas-preview-swb-20261224.netlify.app",
   "admin_url": "https://app.netlify.com/projects/xmas-preview-swb-20261224",
   "account_name": "swb20500816-debug’s team",
-  "deploy_id": "6b2d1ab4ffc46282ffcde3fd",
-  "deploy_url": "https://6b2d1ab4ffc46282ffcde3fd--xmas-preview-swb-20261224.netlify.app",
-  "deployed_at": "2026-12-24T13:14:38Z",
+  "deploy_id": "6b2d2fb8b964ff59ae626ac1",
+  "deploy_url": "https://6b2d2fb8b964ff59ae626ac1--xmas-preview-swb-20261224.netlify.app",
+  "deployed_at": "2026-12-24T14:44:12Z",
   "github_pages": {
     "repository": "https://github.com/swb20500816-debug/Christmas-Tree-Codex-Preview",
     "site_url": "https://swb20500816-debug.github.io/Christmas-Tree-Codex-Preview/",
     "branch": "main",
-    "commit": "2e9dfe761dd1712a7b8c91eeea090d96c68ab854",
-    "published_at": "2026-12-24T13:49:24Z"
+    "commit": "eead226e36ca7bf0d561b281a182af33b8937e2e",
+    "published_at": "2026-12-24T14:44:12Z"
   }
 }

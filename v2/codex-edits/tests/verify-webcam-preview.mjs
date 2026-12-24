@@ -233,7 +233,7 @@ async function runRuntimeChecks(cdp) {
     const added = window.addPhotosToRunningScene([prepared, prepared]);
     const saveFirst = await window.XmasSyncMemoryPhotos();
     const rawStored = await new Promise((resolve, reject) => {
-      const open = indexedDB.open('xmas-v2-memory', 1);
+      const open = indexedDB.open('xmas-codex-v1:memory', 1);
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
         const db = open.result;
@@ -253,6 +253,9 @@ async function runRuntimeChecks(cdp) {
       restoredBlob: !!(memoryCopy.photos[0] && memoryCopy.photos[0].blob instanceof Blob), restoredObjectUrl: !!(memoryCopy.photos[0] && memoryCopy.photos[0].src.startsWith('blob:')),
       transferCount: transferPhotos.length, transferIsJpegDataUrl: !!(transferPhotos[0] && transferPhotos[0].src.startsWith('data:image/jpeg;base64,')),
     };
+    window.XmasSaveLetter('命名空间隔离测试');
+    out.storage.namespacedLetter = localStorage.getItem('xmas-codex-v1:memory-letter') === '命名空间隔离测试';
+    out.storage.legacyLetterKeyUntouched = localStorage.getItem('xmas-v2-memory-letter-v1') === null;
     const legacyHdDataUrl = await blobToDataUrl(prepared.hdBlob);
     const legacyHydrated = await hydrateStoredPhotos([{ src: transferPhotos[0].src, hd: legacyHdDataUrl, aspect: prepared.aspect }]);
     const legacySerialized = await serializePhotosForStorage(legacyHydrated);
@@ -356,12 +359,47 @@ async function runRuntimeChecks(cdp) {
       linkClickableCard: document.getElementById('xmas-friend-success-copy').tagName === 'BUTTON',
       nfcBelowLink: !!(successNfc.compareDocumentPosition(document.getElementById('xmas-friend-success-copy')) & Node.DOCUMENT_POSITION_PRECEDING),
       nfcText: successNfc.textContent, visibleButtons: visibleButtons,
+      visibleNfcButtons: Array.from(modalRoot.querySelectorAll('button')).filter((b) => b.getClientRects().length > 0 && b.textContent.includes('NFC')).length,
+      visibleHintCount: Array.from(modalRoot.querySelectorAll('.xmas-friend-nfc-hint')).filter((n) => n.getClientRects().length > 0).length,
+      hasCompatibilityText: successView.textContent.includes('安卓 Chrome'),
+      storedRecord: JSON.parse(localStorage.getItem('xmas-codex-v1:friend-completed') || 'null'),
+      legacyCompletedKeyUntouched: localStorage.getItem('xmas-v2-friend-completed-v1') === null,
       nfcRecord: window.__previewNfcPayload && window.__previewNfcPayload.records && window.__previewNfcPayload.records[0],
     };
     if (nativeNfc === undefined) delete window.NDEFReader; else window.NDEFReader = nativeNfc;
     delete window.__previewNfcPayload;
     window.fetch = realFetch;
     document.getElementById('xmas-friend-cancel').click();
+    await wait(40);
+    document.querySelector('#xmas-menu [data-xmas-action="friend-export"]').click();
+    await wait(80);
+    out.publishSuccess.reopenedSuccess = !successView.hidden && document.getElementById('xmas-friend-title').textContent.includes('制作完成') && document.getElementById('xmas-friend-final-link').textContent === completedLinkText;
+    localStorage.removeItem('xmas-codex-v1:friend-completed');
+    document.getElementById('xmas-friend-cancel').click();
+
+    // Direct share on mobile: native URL share first, clipboard fallback, no HTML download dependency.
+    document.querySelector('#xmas-menu [data-xmas-action="share-generic"]').click();
+    await wait(80);
+    const shareButton = document.getElementById('xmas-share-wechat');
+    const expectedShareUrl = new URL('./', location.href).href;
+    const shared = {};
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async function (data) { Object.assign(shared, data); } });
+    shareButton.click();
+    await until(() => !!shared.url, 40, 50);
+    out.directShare = {
+      displayedUrl: document.getElementById('xmas-share-url').textContent, expectedUrl: expectedShareUrl,
+      primaryText: shareButton.textContent, htmlButtonDisplay: getComputedStyle(document.getElementById('xmas-share-save')).display,
+      nativeUrl: shared.url || '', nativeHasFiles: Object.prototype.hasOwnProperty.call(shared, 'files'),
+      nativeTitle: shared.title || '',
+    };
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async function (text) { window.__previewCopiedUrl = text; } } });
+    shareButton.click();
+    await until(() => !!window.__previewCopiedUrl, 40, 50);
+    out.directShare.fallbackCopiedUrl = window.__previewCopiedUrl || '';
+    out.directShare.fallbackToast = document.getElementById('xmas-toast').textContent;
+    delete window.__previewCopiedUrl;
+    document.getElementById('xmas-share-cancel').click();
     return out;
   })()`);
 }
@@ -381,11 +419,14 @@ async function runEnvelopeCheck(cdp, webPort) {
       envelopeLocked: document.documentElement.classList.contains('xmas-envelope-locked'),
       dockInert: dock.inert === true, canvasInert: canvas.inert === true, uiInert: layers.inert === true,
       inertCount: document.querySelectorAll('[data-xmas-inert]').length,
+      setupAbsent: !document.getElementById('setup-screen'),
     };
-    const skip = document.querySelector('[data-envelope-skip]');
-    skip.click();
-    for (let i = 0; i < 40; i++) {
-      if (!document.documentElement.classList.contains('xmas-envelope-locked') && !dock.inert) break;
+    // Exercise the normal reading path: open letter -> accept blessing -> straight to tree, no setup page.
+    document.querySelector('#xmas-envelope [data-envelope-open]').click();
+    for (let i = 0; i < 40 && document.getElementById('xmas-envelope').dataset.state !== 'reading'; i++) await wait(80);
+    document.querySelector('#xmas-envelope [data-envelope-enter]').click();
+    for (let i = 0; i < 80; i++) {
+      if (!document.documentElement.classList.contains('xmas-envelope-locked') && document.documentElement.classList.contains('xmas-started')) break;
       await wait(100);
     }
     await wait(120);
@@ -396,7 +437,7 @@ async function runEnvelopeCheck(cdp, webPort) {
         lockClassRemoved: !document.documentElement.classList.contains('xmas-envelope-locked'),
         dockInert: dock.inert === true, canvasInert: canvas.inert === true, uiInert: layers.inert === true,
         inertCount: document.querySelectorAll('[data-xmas-inert]').length,
-        setupVisible: getComputedStyle(document.getElementById('setup-screen')).display !== 'none',
+        setupAbsent: !document.getElementById('setup-screen'),
         sceneStarted: document.documentElement.classList.contains('xmas-started'),
       },
     };
@@ -535,7 +576,7 @@ const warmup = results.find((result) => result.warmup)?.warmup;
 const envelope = results.find((result) => result.envelope)?.envelope;
 if (envelope) {
   const locked = envelope.locked, released = envelope.released;
-  if (!(locked.envelopeLocked && locked.dockInert && locked.canvasInert && locked.uiInert && locked.inertCount >= 3 && released.envelopeHidden && released.lockClassRemoved && !released.dockInert && !released.canvasInert && !released.uiInert && released.inertCount === 0 && (released.setupVisible || released.sceneStarted))) {
+  if (!(locked.envelopeLocked && locked.dockInert && locked.canvasInert && locked.uiInert && locked.inertCount >= 3 && locked.setupAbsent && released.envelopeHidden && released.lockClassRemoved && !released.dockInert && !released.canvasInert && !released.uiInert && released.inertCount === 0 && released.setupAbsent && released.sceneStarted)) {
     throw new Error('Envelope inert/lifecycle check failed: ' + JSON.stringify(envelope));
   }
 }
@@ -546,7 +587,7 @@ if (runtime) {
     ['camera closed', runtime.cameraClosed.ready === false && runtime.cameraClosed.state.tracks.length === 0 && runtime.cameraClosed.videoSrcNull && runtime.cameraClosed.wrapperOpacity === '0' && runtime.cameraClosed.menuText.includes('开启')],
     ['camera reopened with progress', runtime.cameraReopened.ready === true && runtime.cameraReopened.state.tracks.some((track) => track.kind === 'video' && track.readyState === 'live') && runtime.cameraReopened.menuText.includes('关闭') && runtime.cameraReopened.progressEvents.length >= 2 && runtime.cameraReopened.progressEvents.some((event) => event.ratio >= 0.9)],
     ['async Blob encoding', runtime.prepared.blobType === 'image/jpeg' && runtime.prepared.hdBlobType === 'image/jpeg' && runtime.prepared.srcObjectUrl && runtime.prepared.hdObjectUrl && !runtime.prepared.srcIsDataUrl],
-    ['Blob IndexedDB storage', runtime.storage.added === 2 && runtime.storage.saveOk && runtime.storage.storedCount === 2 && runtime.storage.storedBlob && runtime.storage.storedHdBlob && !runtime.storage.storedHasDataUrlField],
+    ['Blob IndexedDB storage in isolated namespace', runtime.storage.added === 2 && runtime.storage.saveOk && runtime.storage.storedCount === 2 && runtime.storage.storedBlob && runtime.storage.storedHdBlob && !runtime.storage.storedHasDataUrlField && runtime.storage.namespacedLetter && runtime.storage.legacyLetterKeyUntouched],
     ['restore and transfer', runtime.storage.restoredBlob && runtime.storage.restoredObjectUrl && runtime.storage.transferCount === 2 && runtime.storage.transferIsJpegDataUrl],
     ['legacy data URL migration', runtime.legacyMigration.runtimeObjectUrl && runtime.legacyMigration.lowBlob && runtime.legacyMigration.hdBlob && runtime.legacyMigration.writesBinaryBlobs],
     ['event-driven badge', runtime.storage.badge === '2'],
@@ -556,7 +597,8 @@ if (runtime) {
     ['music preload policy', runtime.music.beforePreloads.includes('1') && runtime.music.offPreloads.length === 0 && runtime.music.slowPreloads.length === 0],
     ['publish timeout', runtime.publishTimeout.fetches === 1 && !runtime.publishTimeout.buttonDisabled && runtime.publishTimeout.buttonText.includes('发布') && runtime.publishTimeout.toast.includes('超时') && runtime.publishTimeout.toastIsError],
     ['publish oversize preflight', runtime.publishOversize.fetchesBefore === runtime.publishOversize.fetchesAfter && !runtime.publishOversize.buttonDisabled && runtime.publishOversize.toast.includes('5.5 MB')],
-    ['completed friend share view', runtime.publishSuccess.successVisible && runtime.publishSuccess.formHidden && runtime.publishSuccess.title.includes('制作完成') && runtime.publishSuccess.completedLink.includes('?to=preview-timeout-test') && runtime.publishSuccess.linkClickableCard && runtime.publishSuccess.nfcBelowLink && runtime.publishSuccess.nfcText.includes('写入 NFC') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-copy') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-nfc') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-publish') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-export') && runtime.publishSuccess.nfcRecord && runtime.publishSuccess.nfcRecord.recordType === 'url' && runtime.publishSuccess.nfcRecord.data === runtime.publishSuccess.completedLink],
+    ['completed friend share view', runtime.publishSuccess.successVisible && runtime.publishSuccess.formHidden && runtime.publishSuccess.title.includes('制作完成') && runtime.publishSuccess.completedLink.includes('?to=preview-timeout-test') && runtime.publishSuccess.linkClickableCard && runtime.publishSuccess.nfcBelowLink && runtime.publishSuccess.nfcText.includes('写入 NFC') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-copy') && runtime.publishSuccess.visibleButtons.includes('xmas-friend-success-nfc') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-publish') && !runtime.publishSuccess.visibleButtons.includes('xmas-friend-export') && runtime.publishSuccess.visibleNfcButtons === 1 && runtime.publishSuccess.visibleHintCount === 0 && !runtime.publishSuccess.hasCompatibilityText && runtime.publishSuccess.storedRecord && runtime.publishSuccess.storedRecord.slug === 'preview-timeout-test' && runtime.publishSuccess.legacyCompletedKeyUntouched && runtime.publishSuccess.reopenedSuccess && runtime.publishSuccess.nfcRecord && runtime.publishSuccess.nfcRecord.recordType === 'url' && runtime.publishSuccess.nfcRecord.data === runtime.publishSuccess.completedLink],
+    ['mobile direct URL share', runtime.directShare.displayedUrl === runtime.directShare.expectedUrl && runtime.directShare.primaryText.includes('分享给朋友') && runtime.directShare.htmlButtonDisplay === 'none' && runtime.directShare.nativeUrl === runtime.directShare.expectedUrl && !runtime.directShare.nativeHasFiles && runtime.directShare.nativeTitle.includes('通用页面') && runtime.directShare.fallbackCopiedUrl === runtime.directShare.expectedUrl && runtime.directShare.fallbackToast.includes('已复制通用链接')],
   ];
   const failed = checks.filter(([, ok]) => !ok).map(([name]) => name);
   if (failed.length) throw new Error('Runtime regression checks failed: ' + failed.join(', '));

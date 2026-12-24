@@ -99,24 +99,16 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-friend-card { width: min(540px, 100%); max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .xmas-share-card { width: min(460px, 100%); max-height: 90vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .xmas-share-help { margin-bottom: 12px !important; }
-.xmas-share-file {
-  display: flex; align-items: center; gap: 12px;
-  margin: 2px 0 14px; padding: 12px 14px;
-  border: 1px solid rgba(240, 194, 122, .28); border-radius: 14px;
-  background: rgba(0, 0, 0, .22);
+.xmas-share-link-preview {
+  display: flex; flex-direction: column; gap: 7px; margin: 2px 0 14px; padding: 13px 15px;
+  border: 1px solid rgba(240, 194, 122, .34); border-radius: 14px;
+  background: linear-gradient(145deg, rgba(240, 194, 122, .10), rgba(0, 0, 0, .25));
 }
-.xmas-share-file-icon {
-  width: 42px; height: 52px; flex: none;
-  display: flex; align-items: flex-end; justify-content: center;
-  padding-bottom: 9px; box-sizing: border-box;
-  border-radius: 8px 8px 10px 10px;
-  background: linear-gradient(160deg, #fae0b0 0%, #f0c27a 55%, #d9a55a 100%);
-  color: #2a1708; font: 800 10px/1 system-ui, sans-serif; letter-spacing: .04em;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 255, 255, .5);
+.xmas-share-link-preview > span { color: #e8bd79; font-size: 11px; letter-spacing: .06em; }
+.xmas-share-link-preview code {
+  color: #fff2d8; font: 500 13px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all; user-select: all;
 }
-.xmas-share-file-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.xmas-share-file-meta strong { font-size: 14px; font-weight: 600; color: #f6d9a4; word-break: break-all; }
-.xmas-share-file-meta span { font-size: 11.5px; line-height: 1.5; color: #a8967c; }
 .xmas-share-tip { margin-bottom: 10px !important; font-size: 12.5px !important; line-height: 1.75 !important; color: #d9c4a2 !important; }
 .xmas-share-steps { margin: 0 0 12px; padding-left: 20px; font-size: 12.5px; line-height: 1.75; color: #b9a98f; }
 .xmas-share-steps li { margin-bottom: 4px; }
@@ -129,7 +121,11 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 }
 .xmas-share-card .xmas-modal-actions { flex-wrap: wrap; }
 .xmas-share-card .xmas-modal-actions #xmas-share-wechat { order: -1; flex: 1 1 100%; }
-.xmas-share-card .xmas-modal-actions #xmas-share-save { flex: 1 1 auto; }
+.xmas-share-card .xmas-modal-actions #xmas-share-save,
+.xmas-share-card .xmas-modal-actions #xmas-share-copy { flex: 1 1 auto; }
+@media (hover: none), (pointer: coarse), (max-width: 640px) {
+  #xmas-share-save { display: none !important; }
+}
 /* 手势指南弹窗 */
 .xmas-gesture-card { width: min(460px, 100%); max-height: 88vh; max-height: 88dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .xmas-gesture-card .xmas-gesture-intro { margin: 0 0 12px !important; font-size: 13px; line-height: 1.7; }
@@ -148,12 +144,9 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
 .xmas-friend-card .xmas-modal-actions #xmas-friend-publish { order: -1; flex: 1 1 100%; }
 .xmas-friend-card .xmas-modal-actions #xmas-friend-cancel,
 .xmas-friend-card .xmas-modal-actions #xmas-friend-export { flex: 1 1 auto; }
-.xmas-friend-published { margin: 10px 0 0 !important; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(126, 224, 181, .35); background: rgba(126, 224, 181, .08); color: #bfecc9; font-size: 12.5px; line-height: 1.65; }
-.xmas-friend-published[hidden] { display: none !important; }
 .xmas-friend-help { margin-bottom: 10px !important; }
 .xmas-friend-note { margin: 10px 0 0 !important; color: #d9b981 !important; }
 .xmas-friend-steps { margin: 12px 0 10px; padding-left: 20px; font-size: 12.5px; line-height: 1.75; color: #b9a98f; }
-.xmas-friend-steps code, .xmas-friend-link-row code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #f1d7aa; word-break: break-all; }
 .xmas-friend-warn {
   margin: 0 0 12px !important;
   padding: 10px 12px;
@@ -165,15 +158,6 @@ html:not(.xmas-started) #xmas-dock, html:not(.xmas-started) #xmas-menu { opacity
   line-height: 1.7 !important;
 }
 .xmas-friend-warn strong { color: #ffd9a8; }
-.xmas-friend-link-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0 !important; font-size: 12.5px !important; }
-.xmas-friend-link-row > span { flex: 1 1 100%; }
-.xmas-friend-link-row code { flex: 1 1 0; min-width: 0; padding: 8px 10px; border: 1px dashed rgba(240, 194, 122, .32); border-radius: 10px; background: rgba(0, 0, 0, .25); }
-.xmas-friend-link-row button {
-  min-height: 36px; padding: 6px 14px; border-radius: 999px;
-  border: 1px solid rgba(240, 194, 122, .3); background: rgba(240, 194, 122, .08); color: #ebd9bc;
-  font: inherit; font-size: 13px; cursor: pointer; flex: 0 0 auto; white-space: nowrap;
-}
-.xmas-friend-link-row button:disabled { opacity: .55; cursor: wait; }
 /* 发布成功后的精简分享态：只显示完成链接与写入 NFC。 */
 .xmas-friend-success[hidden], #xmas-friend-form-view[hidden] { display: none !important; }
 .xmas-friend-success {
@@ -305,7 +289,7 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
 }
 #xmas-toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-/* 加载页与设置页（手机端重排，避免按钮被截断） */
+/* 加载页（手机端重排） */
 #system-loader { z-index: 200; background: #050403; padding: 24px; text-align: center; }
 #system-loader .loader-title { font-family: Georgia, 'Times New Roman', serif; letter-spacing: .12em; }
 #sys-status { max-width: 82vw; line-height: 1.7; }
@@ -314,49 +298,6 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   padding: 18px; box-sizing: border-box;
 }
-.setup-container {
-  width: min(430px, 92vw); max-height: 88vh; max-height: 88dvh; overflow-y: auto;
-  -webkit-overflow-scrolling: touch; box-sizing: border-box;
-  padding: 26px 22px 22px; border-radius: 20px;
-  background: linear-gradient(165deg, #1b140d, #0b0805);
-  border: 1px solid rgba(240, 194, 122, .28);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, .65);
-}
-.setup-title { margin: 0 0 4px; font: 500 22px/1.4 Georgia, 'Times New Roman', serif; letter-spacing: .16em; color: #f0cb92; text-align: center; }
-.setup-title::before {
-  content: '✦'; display: block; margin-bottom: 4px;
-  font-size: 11px; line-height: 1; letter-spacing: 0; color: rgba(240, 194, 122, .78);
-  text-shadow: 0 0 16px rgba(255, 196, 96, .55);
-}
-.setup-container {
-  box-shadow: 0 30px 90px rgba(0, 0, 0, .55), 0 0 80px rgba(255, 190, 110, .12),
-    inset 0 1px 0 rgba(255, 236, 196, .08);
-}
-.setup-sub { margin: 0 0 18px; }
-.setup-music-note {
-  margin: 4px 0 14px; padding: 10px 12px; border-radius: 12px;
-  border: 1px dashed rgba(240, 194, 122, .26); background: rgba(240, 194, 122, .06);
-  color: #cbb48f; font-size: 12.5px; line-height: 1.6; text-align: center;
-}
-.setup-row { margin-bottom: 12px; }
-.setup-label { font-size: 13px; color: #d7c5a8; margin-bottom: 6px; }
-.setup-row input[type='text'] {
-  width: 100%; box-sizing: border-box; min-height: 44px; padding: 10px 12px;
-  border-radius: 12px; border: 1px solid rgba(240, 194, 122, .28);
-  background: rgba(255, 255, 255, .05); color: #fff4e2; font: inherit; font-size: 16px;
-}
-.file-btn, .action-btn { min-height: 46px; border-radius: 12px; font-size: 14px; letter-spacing: .03em; }
-.file-btn, .action-btn, .setup-link { -webkit-appearance: none; appearance: none; }
-.action-btn { background: linear-gradient(135deg, #eac084, #f7d9a4); color: #2b1807; font-weight: 700; }
-.setup-optional { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-top: 12px; }
-.setup-link {
-  -webkit-appearance: none; appearance: none; border: 0; background: none;
-  color: #c8ae86; font: 400 13px/1.5 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  text-decoration: underline; text-underline-offset: 3px;
-  padding: 8px 4px; min-height: 36px; cursor: pointer;
-}
-.setup-link:disabled { opacity: .7; text-decoration: none; }
-
 /* 摄像头小窗放右上，避开标题与底部按钮 */
 #webcam-wrapper {
   top: max(66px, calc(env(safe-area-inset-top) + 54px)); right: 12px; left: auto; bottom: auto;
@@ -373,13 +314,6 @@ html.xmas-cam-hidden #webcam-wrapper { opacity: 0 !important; visibility: hidden
   #xmas-toast { bottom: calc(78px + env(safe-area-inset-bottom)); }
   /* 手机标题几乎占满屏宽，预览放到标题下方，竖屏时也不会挡住标题。 */
   #webcam-wrapper { top: max(100px, calc(env(safe-area-inset-top) + 92px)); right: 10px; width: 104px; height: 78px; }
-  .setup-container { padding: 22px 18px 18px; }
-}
-
-@media (max-height: 560px) {
-  .setup-container { max-height: 94vh; max-height: 94dvh; padding: 16px 18px; }
-  .setup-sub { margin-bottom: 10px; }
-  .setup-row { margin-bottom: 8px; }
 }
 
 /* 文件选择框不能 display:none：部分手机内置浏览器会因此不弹出选择器 */

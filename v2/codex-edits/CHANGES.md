@@ -72,4 +72,36 @@
 - `src/v2.css`：为完成态增加独立视觉层级，链接卡片整块可点击，NFC 为链接下方的全宽主操作；右上角沿用通用关闭按钮。
 - 验证：模拟发布成功后，弹窗中可见按钮仅有右上角关闭、完成链接卡片、「写入 NFC」；制作表单及发布/导出按钮全部隐藏；模拟 `NDEFReader.write` 收到的 URL 与页面完成链接完全一致。`pnpm test` 退出码 0。
 - 发布：GitHub Pages 提交 `2e9dfe761dd1712a7b8c91eeea090d96c68ab854`，线上首页 187,795 字节并已包含完成视图。
+- 追加精简：按反馈彻底删除旧的两个 NFC 按钮、兼容性说明文字以及新完成态中的提示句；完成视图只剩标题、一个链接卡片、链接下方一个「写入 NFC」和右上角关闭。
+- 完成记录：发布成功后在 `localStorage` 保存最近一次专属标识与发布时间，365 天内重开制作弹窗仍直接显示完成链接，不回到制作表单。
+- 最终验证：完成态可见 NFC 按钮数 = 1，可见说明条数 = 0，兼容性文字不存在；重开弹窗仍为完成态。最终首页 188,355 字节，GitHub Pages 提交 `a86a6d1cd6421149fba4c29b222df300161b7d69`。
+
+## 2026-12-24：移除独立「圣诞设置」入口页
+
+- 流程调整：信封读信后点击「收下祝福，去看圣诞树」或「直接看圣诞树」，都直接进入圣诞树；不再展示「圣诞设置」页面。
+- 实现：`src/v2.js` 的信封关闭处理统一调用 `__xmasStartWithoutSetup`；`src/page.html` 的旧 `__xmasShowSetup` / `finishSetupAndReveal` 改为兼容入口并直达场景；`src/v2.css` 强制隐藏原设置页 DOM，仅保留隐藏的 `letter-input` 等数据节点供本地信件存储复用。
+- 原有功能：进入树后仍可从底部「＋ 照片」添加照片、从「更多 → 编辑信件祝福语」修改正文；本机已保存的信件与照片仍由 `__xmasMemoryReady` 自动恢复。
+- 验证：正常路径实际执行“点击拆信 → 等待阅读态 → 点击收下祝福”，设置页在整个过程中 `display:none`，随后 `xmas-started` 出现并进入场景；原有发布、NFC、摄像头预热、照片、HUD、音乐回归继续通过。
+- 发布：GitHub Pages 提交 `8c9c435139922ee9a3cb60d9d5dd98acd9d302f9`，线上首页 186,920 字节并包含强制隐藏设置页样式。
+
+## 2026-12-24：手机端直接分享改为原生网址分享
+
+- 原问题：直接分享优先发送 `.html` 文件，手机浏览器拦截 Blob 下载或不支持文件分享时，用户无法真正发出内容。
+- `src/v2.html`：分享弹窗改为展示通用页面 URL，主按钮改为「分享给朋友」；新增「复制链接」；HTML 下载降为桌面端可选备用。
+- `src/v2.js`：主按钮优先调用 `navigator.share({title,text,url})`，发送的是网址而非文件；取消分享不报错；Web Share 不可用或失败时自动复制链接。复制优先 Clipboard API，失败后回退临时 textarea + `execCommand('copy')`。
+- `src/v2.css`：新增 URL 预览卡片；触屏/窄屏隐藏 HTML 下载按钮，只保留复制和原生分享。
+- 验证：模拟原生分享收到目标通用 URL、无 files 字段；模拟不支持 Web Share 时剪贴板收到同一 URL并提示已复制；手机视口 HTML 下载按钮 display=none。`pnpm test` 退出码 0。
+- 发布：GitHub Pages 提交 `351455df29259bfee04ad1ed675400acfa043995`，线上首页 187,298 字节。
+
+## 2026-12-24：确定主/备站、隔离本机存储并清除废弃设置页代码
+
+- 站点定位：GitHub Pages `https://swb20500816-debug.github.io/Christmas-Tree-Codex-Preview/` 为唯一主站；Netlify `https://xmas-preview-swb-20261224.netlify.app` 为备用站。两站已部署同一最终构建并在线验收。
+- 存储隔离：`src/page.html` 与 `src/v2.js` 改用 `xmas-codex-v1:*` 命名空间，包括信件正文、照片 IndexedDB、专属页缓存/元数据、画质偏好、最近完成专属页。首次升级只读迁移旧 `xmas-v2-*` 数据到新命名空间，之后不再向旧 key/DB 写入，因此不会与同域的 DSH 原站互相覆盖。清除操作写入新 key 的空值哨兵，避免旧数据被再次迁移回来。
+- 无用界面清理：彻底移除 `#setup-screen` DOM、`letter-input`、旧图片选择器/开始按钮/设置页摄像头按钮；默认信件改由隐藏的 `xmas-default-letter-data` 数据节点提供，运行时使用 `currentLetterText`。
+- 无用脚本清理：删除 `handleSetupFiles`、`clearSetupPhotos`、`finishSetupAndReveal`、`__xmasShowSetup`、`enableCameraFromSetup`、设置页照片 UI/提示函数与旧上传任务。
+- 无用样式清理：移除页面内联 Setup CSS、`v2.css` 设置页样式、`ui-polish.css` 第 4 节设置页增强与 `u-field-meta/u-track/u-setup-footer`，并删除旧 `.xmas-share-file`、`.xmas-friend-published`、`.xmas-friend-link-row` 等无引用样式。
+- 构建防回归：`scripts/build.mjs` 改为断言 `xmas-default-letter-data` 存在，并把旧 `setup-screen`、`handleSetupFiles`、`u-setup-footer` 列为禁止重新进入构建的标记。
+- 体积：首页由 187,298 字节降至 167,966 字节（减少 19,332 字节）；新场景包 `app.247c62f04d.js` 601,735 字节。
+- 验证：`pnpm test` 退出码 0；验证新信件 key 生效且旧 key 未被写入，照片以 Blob 存入新 DB，旧 data URL 转换仍通过，信封读完直接进树且页面中不存在 `#setup-screen`；朋友完成态、NFC、手机分享、摄像头预热等原有回归继续通过。
+- 发布：主站提交 `eead226e36ca7bf0d561b281a182af33b8937e2e`；备用 Netlify 部署 ID `6b2d2fb8b964ff59ae626ac1`。两端线上 HTML 均 167,966 字节并加载 `app.247c62f04d.js`。
 - 说明：Netlify 直传包是已构建的 `public/`，未上传源码、测试或 `node_modules`；`netlify.toml` 供以后连接 Git 自动构建时使用。

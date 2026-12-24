@@ -445,28 +445,6 @@ html.u-photo-busy #xmas-photo::before { animation: u-spin 1.1s linear infinite; 
   font: 600 11px/19px system-ui, sans-serif;
   text-align: center;
 }
-.xmas-friend-link-row { gap: 8px; padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .22); }
-.xmas-friend-link-row > span { flex: 1 1 100%; font-size: 12px; color: var(--u-text-muted); }
-.xmas-friend-link-row code {
-  flex: 1 1 160px;
-  padding: 9px 11px;
-  border: 1px solid var(--u-line);
-  border-radius: 10px;
-  background: rgba(10, 7, 4, .72);
-  color: var(--u-gold-100);
-  font-size: 12px;
-}
-.xmas-friend-link-row button {
-  min-height: 38px;
-  padding: 7px 14px;
-  border: 1px solid var(--u-line-strong);
-  border-radius: 999px;
-  background: rgba(240, 194, 122, .10);
-  color: var(--u-gold-100);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-.xmas-friend-link-row button:hover { background: rgba(240, 194, 122, .20); }
 .xmas-modal-actions { gap: 10px; margin-top: 18px; }
 .xmas-modal-actions button {
   min-height: 44px;
@@ -488,184 +466,6 @@ html.u-photo-busy #xmas-photo::before { animation: u-spin 1.1s linear infinite; 
   box-shadow: 0 8px 24px rgba(240, 194, 122, .26), inset 0 1px 0 rgba(255, 255, 255, .5);
 }
 .xmas-profile-error-card { animation: uModalIn .28s var(--u-ease) both; }
-
-/* ---------- 4. 圣诞设置页：层级 / 可读性 / 字数统计 / 主按钮 ---------- */
-#setup-screen.fullscreen-overlay {
-  background: radial-gradient(100% 80% at 50% 22%, rgba(52, 32, 14, .90), rgba(6, 4, 2, .97) 70%);
-}
-.setup-container {
-  width: min(440px, 94vw);
-  max-height: 90vh;
-  max-height: 90dvh;
-  padding: 26px 24px 22px;
-  border-radius: 24px;
-  border: 1px solid rgba(240, 194, 122, .30);
-  background: linear-gradient(165deg, rgba(34, 24, 14, .96), rgba(12, 8, 5, .98));
-  box-shadow: 0 32px 100px rgba(0, 0, 0, .72), 0 0 90px rgba(255, 190, 110, .10),
-              inset 0 1px 0 rgba(255, 240, 210, .10);
-  animation: uModalIn .34s var(--u-ease) both;
-}
-.setup-title { font-size: 23px; letter-spacing: .22em; color: var(--u-gold-100); }
-.setup-sub {
-  margin: 0 0 20px;
-  padding: 0 4px;
-  font-size: 12.5px;
-  line-height: 1.75;
-  color: var(--u-text-body) !important;
-}
-.setup-restore {
-  border-radius: 12px;
-  border: 1px solid rgba(240, 194, 122, .34);
-  background: rgba(240, 194, 122, .10);
-  color: var(--u-gold-100);
-  font-size: 12.5px;
-}
-.setup-group { margin-bottom: 18px; text-align: left; }
-.setup-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 13.5px;
-  font-weight: 500;
-  letter-spacing: .02em;
-  text-transform: none;
-  color: #e8d7b8;
-}
-.setup-label::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  transform: rotate(45deg);
-  background: var(--u-gold-300);
-  flex: none;
-}
-.setup-input, textarea.setup-letter {
-  border: 1px solid rgba(240, 194, 122, .28);
-  border-radius: 13px;
-  background: rgba(255, 255, 255, .045);
-  color: var(--u-text);
-  font-size: 16px;
-  line-height: 1.75;
-  transition: border-color .2s ease, box-shadow .2s ease;
-}
-.setup-input:focus, textarea.setup-letter:focus {
-  border-color: var(--u-gold-200);
-  box-shadow: 0 0 0 3px rgba(240, 194, 122, .12);
-  outline: none;
-}
-textarea.setup-letter { min-height: 146px; padding: 12px; }
-.setup-letter-hint {
-  margin: 7px 2px 0;
-  font-size: 12px;
-  line-height: 1.65;
-  color: var(--u-text-muted);
-}
-.u-field-meta {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 5px;
-  font: 500 11.5px/1.4 system-ui, sans-serif;
-  color: var(--u-text-muted);
-  letter-spacing: .04em;
-}
-.u-field-meta.is-full { color: var(--u-danger); }
-.file-btn {
-  border: 1px solid rgba(240, 194, 122, .42);
-  border-radius: 13px;
-  background: rgba(240, 194, 122, .06);
-  color: var(--u-gold-100);
-  font-size: 14px;
-  letter-spacing: .04em;
-  text-transform: none;
-  transition: background .2s ease, transform .18s var(--u-ease);
-}
-.file-btn::before {
-  content: '';
-  display: inline-block;
-  width: 15px;
-  height: 15px;
-  margin-right: 7px;
-  vertical-align: -2px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0c27a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Ccircle cx='8.5' cy='9.5' r='1.6'/%3E%3Cpath d='m4 17 5-4.5 3.5 3 3-2.5 4.5 4'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-.file-btn:hover { background: rgba(240, 194, 122, .14); }
-.file-btn:active { transform: scale(.985); }
-.file-btn.selected {
-  border-color: transparent;
-  background: linear-gradient(135deg, #fae0b0, #f0c27a 55%, #e0a85c);
-  color: #2a1708;
-  font-weight: 700;
-}
-.file-btn.selected::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232a1708' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5L19 7'/%3E%3C/svg%3E");
-}
-.file-clear-btn {
-  border-radius: 13px;
-  border: 1px solid var(--u-line);
-  color: var(--u-text-muted);
-  font-size: 13px;
-}
-.file-clear-btn:hover { color: var(--u-danger); border-color: rgba(233, 149, 124, .4); }
-.setup-music-note {
-  margin: 0;
-  padding: 11px 13px;
-  border: 1px solid var(--u-line);
-  border-radius: 13px;
-  background: rgba(240, 194, 122, .06);
-  color: var(--u-text-body) !important;
-  font-size: 12.5px;
-  line-height: 1.65;
-  text-align: left !important;
-}
-.u-track {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 3px 0;
-  color: var(--u-gold-100);
-}
-.u-track::before {
-  content: '';
-  width: 14px;
-  height: 14px;
-  flex: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e7bd78' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18V6l11-2v12'/%3E%3Ccircle cx='6' cy='18' r='3'/%3E%3Ccircle cx='17' cy='16' r='3'/%3E%3C/svg%3E") center/contain no-repeat;
-}
-.u-music-hint { margin-top: 7px !important; padding-top: 7px; border-top: 1px dashed var(--u-line); color: var(--u-text-muted) !important; }
-/* 主按钮与可选入口固定可见：设置项较长时无需滚到底才知道怎么开始 */
-.u-setup-footer {
-  position: sticky;
-  bottom: -22px;
-  z-index: 4;
-  margin: 10px -24px -22px;
-  padding: 12px 24px calc(14px + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(20, 14, 8, .96), #140e08 36%);
-  border-top: 1px solid var(--u-line);
-  border-radius: 0 0 24px 24px;
-}
-.action-btn {
-  width: 100%;
-  min-height: 50px;
-  margin-top: 0;
-  padding: 13px 24px;
-  border-radius: 14px;
-  font-size: 15px;
-  letter-spacing: .24em;
-  box-shadow: 0 10px 32px rgba(240, 194, 122, .30), inset 0 1px 0 rgba(255, 255, 255, .55);
-}
-.action-btn:active { transform: scale(.98); }
-.setup-optional { margin-top: 6px; }
-.setup-link {
-  min-height: 44px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  color: var(--u-text-body);
-  font-size: 12.5px;
-  text-decoration: none;
-  border: 1px solid transparent;
-}
-.setup-link:hover { color: var(--u-gold-100); border-color: var(--u-line); background: rgba(240, 194, 122, .06); }
 
 /* ---------- 5. 信封开场与读信：火漆提示 / 跳过按钮 / 收下祝福 ---------- */
 .xmas-envelope__seal::after {
@@ -875,16 +675,10 @@ html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !impo
   #xmas-menu { right: 10px; bottom: calc(76px + env(safe-area-inset-bottom)); }
   #xmas-toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
   #u-focus-hud { bottom: calc(132px + env(safe-area-inset-bottom)); }
-  .setup-container { padding: 22px 18px 20px; }
-  .u-setup-footer { margin: 10px -18px -20px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
   .xmas-modal-card { padding: 24px 18px 18px; }
   .xmas-friend-card .xmas-modal-actions { margin: 16px -18px -18px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 560px) {
-  .setup-container { padding: 16px 18px; }
-  .setup-sub { margin-bottom: 10px; }
-  .setup-group { margin-bottom: 10px; }
-  textarea.setup-letter { min-height: 84px; }
 }
 
 /* ---------- 9. 动效与减弱动效 ---------- */
@@ -932,7 +726,7 @@ html.xmas-intro #u-focus-hud { opacity: 0 !important; pointer-events: none !impo
 #xmas-photo.u-badge-pop::after { animation: uBadgePop .4s cubic-bezier(.2, .9, .25, 1.4); }
 
 @media (prefers-reduced-motion: reduce) {
-  #xmas-menu, .xmas-modal-card, .setup-container, .xmas-profile-error-card { animation: none !important; }
+  #xmas-menu, .xmas-modal-card, .xmas-profile-error-card { animation: none !important; }
   .xmas-envelope__seal::after { animation: none !important; opacity: .35; }
   #system-loader .spinner::after { animation: none !important; }
   *, *::before, *::after { scroll-behavior: auto !important; }
